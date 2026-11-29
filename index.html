@@ -317,7 +317,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
     }
   };
-  var APP_VERSION = '1.3.0';
+  var APP_VERSION = '1.4.1';
   var STORE_KEY = 'fo-game:registrations';
   var MEDIA_CACHE = 'fo-game-media-v1';
   var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
@@ -486,6 +486,12 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     if (e.target && e.target.closest && e.target.closest('.staff')) return;
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
+  // iPad: the keyboard pushes the page up to show the field. With scrolling locked it could stay shifted after the
+  // keyboard closes (looks frozen), so put it back in place.
+  function unshift() { if (!document.activeElement || document.activeElement.tagName !== 'INPUT') window.scrollTo(0, 0); }
+  document.addEventListener('focusout', function () { setTimeout(unshift, 150); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(unshift, 150); });
+  window.addEventListener('orientationchange', function () { setTimeout(function () { window.scrollTo(0, 0); }, 400); });
 
   /* ================= Pages and kiosk reset ================= */
   var thanksTimer = null;
@@ -503,12 +509,20 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   }
   $('toGuess').addEventListener('click', function () { pauseAllPlayers(false); showPage('guess'); });
   $('backBtn').addEventListener('click', function () { showPage('watch'); });
+  var thanksShownAt = 0;
   function showThanks() {
     pauseAllPlayers(true);
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
     showPage('thanks');
+    thanksShownAt = Date.now();
     scheduleThanksReset();
   }
+  // Thank-you page: a tap anywhere (after 3 s, so the visitor can read) starts the next game at once.
+  document.addEventListener('click', function (e) {
+    if (currentPage !== 'thanks' || Date.now() - thanksShownAt < 3000) return;
+    if (e.target && e.target.closest && e.target.closest('.staff, .js-logo, #fsBtn')) return;
+    resetForm();
+  });
   function scheduleThanksReset() {
     clearTimeout(thanksTimer);
     thanksTimer = setTimeout(function () {
@@ -578,8 +592,14 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     fs: '<svg viewBox="0 0 40 34" aria-hidden="true" fill="none"><rect x="14" y="13" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V11C10 9.9 10.9 9 12 9H14"/><path d="M30 13V11C30 9.9 29.1 9 28 9H26"/><path d="M30 21V23C30 24.1 29.1 25 28 25H26"/><path d="M10 21V23C10 24.1 10.9 25 12 25H14"/></g></svg>'
   };
   var players = [];
-  var objectUrls = {};
 
+  /* ---- Video storage ----
+     A copy of each video sits in the device's Cache Storage (MEDIA_CACHE). Playback uses an in-memory (blob) address
+     made once from that copy, so the video element never goes through the network or the service worker (Safari
+     stalls and runs out of memory when a service worker answers its many byte-range requests). Without a stored
+     copy (very first visit) it plays straight from the web address while the copy is downloaded. */
+  var deviceUrls = {};          // video path -> Promise<blob address | null>, shared
+  var deviceUrlReady = {};      // video path -> blob address once known (used inside a tap, where waiting is not allowed)
   function mediaCacheGet(url) {
     if (!('caches' in window)) return Promise.resolve(null);
     return caches.open(MEDIA_CACHE).then(function (c) { return c.match(url); }).catch(function () { return null; });
@@ -588,8 +608,29 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     if (!('caches' in window)) return Promise.resolve(false);
     return fetch(url, { cache: 'reload' }).then(function (res) {
       if (!res.ok || res.status !== 200) return false;
-      return caches.open(MEDIA_CACHE).then(function (c) { return c.put(url, res).then(function () { return true; }); });
+      var expected = res.headers.get('content-encoding') ? 0 : parseInt(res.headers.get('content-length') || '0', 10);
+      return res.blob().then(function (b) {
+        if (!b || b.size < 100000 || (expected && b.size !== expected)) return false;   // never store a cut-off copy
+        return caches.open(MEDIA_CACHE).then(function (c) {
+          return c.put(url, new Response(b, { headers: { 'Content-Type': 'video/mp4', 'Content-Length': String(b.size) } }));
+        }).then(function () { delete deviceUrls[url]; return true; });
+      });
     }).catch(function () { return false; });
+  }
+  function deviceUrl(url) {
+    if (!deviceUrls[url]) {
+      deviceUrls[url] = mediaCacheGet(url).then(function (hit) {
+        if (!hit) return null;
+        return hit.blob().then(function (b) {
+          if (!b || b.size < 100000) return null;
+          return URL.createObjectURL(b.type === 'video/mp4' ? b : new Blob([b], { type: 'video/mp4' }));
+        });
+      }).catch(function () { return null; }).then(function (u) {
+        if (u) deviceUrlReady[url] = u; else delete deviceUrls[url];   // not stored yet: ask again later
+        return u;
+      });
+    }
+    return deviceUrls[url];
   }
   var cachingVideos = null;
   function cacheVideos(force) {
@@ -598,14 +639,17 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       return p.then(function () {
         return mediaCacheGet(url).then(function (hit) { if (!hit || force) return mediaCachePut(url); });
       });
-    }, Promise.resolve()).then(function () { cachingVideos = null; renderStaff(); }, function () { cachingVideos = null; renderStaff(); });
+    }, Promise.resolve()).then(function () {
+      cachingVideos = null; renderStaff();
+      players.forEach(function (p) { p.upgradeToDevice(); });     // idle players switch to the stored copy
+    }, function () { cachingVideos = null; renderStaff(); });
     return cachingVideos;
   }
 
   function makePlayer(root) {
     var src = root.getAttribute('data-src'), poster = root.getAttribute('data-poster'), title = root.getAttribute('data-title');
     root.innerHTML =
-      '<video playsinline webkit-playsinline preload="auto" poster="' + poster + '" disableremoteplayback></video>' +
+      '<video playsinline webkit-playsinline preload="metadata" poster="' + poster + '" disableremoteplayback></video>' +
       '<div class="surface" aria-hidden="true"></div>' +
       '<button type="button" class="bpb" aria-label="Play Video: ' + esc(title) + '">' + ICONS.big + '</button>' +
       '<div class="menu" role="menu"><div class="mh">Speed</div>' +
@@ -620,38 +664,89 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
         '<button type="button" class="b-fs" aria-label="Fullscreen">' + ICONS.fs + '</button>' +
       '</div>';
     var v = root.querySelector('video'), bpb = root.querySelector('.bpb'), bplay = root.querySelector('.b-play');
+    var retryTimer = null, lastGood = 0;
     var time = root.querySelector('.time'), seek = root.querySelector('.seek'), fill = root.querySelector('.fill'), knob = root.querySelector('.knob');
     var menu = root.querySelector('.menu'), hideTimer = null, started = false;
+    var mode = '', loadToken = 0, recoveries = 0, recoveredAt = 0, lastT = -1, lastMove = Date.now(), pendingSeek = null;
 
-    // Source: the file's own address, set at once (no gap where a tap finds an empty player). The service worker
-    // answers it from the device's storage in byte ranges, as Safari requires; on the very first visit it streams
-    // from the internet while a copy is stored. If a device still fails, fall back to an in-memory copy (blob)
-    // from storage, then to one more try of the address.
-    var step = 0;
-    root.setAttribute('data-mode', 'file');
-    v.src = src;
-    function retryAddress() {
-      setTimeout(function () { v.src = src + '?retry=' + Date.now(); v.load(); root.setAttribute('data-mode', 'file-retry'); }, 1200);
+    function log(msg) {
+      root.setAttribute('data-last-error', msg + ' @ ' + (mode || 'none') + ' ' + new Date().toLocaleTimeString());
+      if (window.console && console.warn) console.warn('[video]', title, msg, mode);
     }
-    v.addEventListener('error', function () {
-      root.setAttribute('data-last-error', (v.error ? v.error.code + ' ' + (v.error.message || '') : 'play refused') + ' @ ' + root.getAttribute('data-mode'));
-      if (step === 0) {
-        step = 1;
-        mediaCacheGet(src).then(function (hit) {
-          if (!hit) throw new Error('not stored');
-          return hit.blob().then(function (b) {
-            if (objectUrls[src]) URL.revokeObjectURL(objectUrls[src]);
-            objectUrls[src] = URL.createObjectURL(b.type === 'video/mp4' ? b : new Blob([b], { type: 'video/mp4' }));
-            v.src = objectUrls[src]; v.load();
-            root.setAttribute('data-mode', 'blob');
-          });
-        }).catch(retryAddress);
-      } else if (step === 1) { step = 2; retryAddress(); }
-    });
+
+    // Set a source; optionally go back to a position and keep playing once it has loaded.
+    function setSource(url, m, resumeAt, resume) {
+      var token = ++loadToken;
+      mode = m; root.setAttribute('data-mode', m);
+      v.src = url;
+      try { v.load(); } catch (e) {}
+      if (resumeAt > 0.05 || resume) {
+        var onMeta = function () {
+          v.removeEventListener('loadedmetadata', onMeta);
+          if (token !== loadToken) return;
+          if (resumeAt > 0.05) { try { v.currentTime = Math.min(resumeAt, Math.max(0, (v.duration || resumeAt) - 0.2)); } catch (e) {} }
+          if (resume) {
+            var p = v.play();
+            if (p && p.catch) p.catch(function () { started = false; root.classList.remove('playing'); paint(); });
+          }
+        };
+        v.addEventListener('loadedmetadata', onMeta);
+      }
+    }
+    function useBest(resumeAt, resume, onlyIfIdle) {
+      var asked = loadToken;
+      return deviceUrl(src).then(function (u) {
+        if (loadToken !== asked) return;                       // a newer source was set meanwhile (e.g. a tap): keep it
+        if (onlyIfIdle && (started || !v.paused)) return;
+        if (u) setSource(u, 'device', resumeAt, resume);
+        else if (onlyIfIdle) setSource(src, 'network', resumeAt, resume);   // first load: plain address (browser cache)
+        else useNetwork(resumeAt, resume);
+      });
+    }
+    function useNetwork(resumeAt, resume) {
+      // Always a fresh address: after failures a browser can keep failing the same address without asking again.
+      setSource(src + '?r=' + Date.now() + Math.floor(Math.random() * 1000), 'network', resumeAt, resume);
+    }
+    wire(v);
+    useBest(0, false, true);
+
+    // A video element that failed many times can stay stuck even when the source is fine again: swap it for a new one.
+    function freshElement() {
+      var old = v, nv = document.createElement('video');
+      nv.setAttribute('playsinline', ''); nv.setAttribute('webkit-playsinline', ''); nv.setAttribute('disableremoteplayback', '');
+      nv.preload = 'metadata'; nv.poster = poster; nv.muted = old.muted;
+      try { old.pause(); old.removeAttribute('src'); old.load(); } catch (e) {}
+      if (old.parentNode) old.parentNode.replaceChild(nv, old);
+      v = nv; wire(v);
+      var on = menu.querySelector('button.on');
+      try { v.playbackRate = on ? parseFloat(on.getAttribute('data-speed')) || 1 : 1; } catch (e) {}
+    }
+
+    // Self-healing: on an error or when playback stops moving, reload (other source, then a new element) at the same
+    // spot. Retries are spaced out (0, 0.8, 1.5, 3, 6, 10 s) so a short drop in the line does not use them all up.
+    function recover(reason) {
+      if (retryTimer) return;                    // one recovery at a time
+      var at = lastGood, wanted = started && !v.ended;
+      log(reason);
+      recoveries++; recoveredAt = Date.now(); lastMove = Date.now();
+      if ((!wanted && recoveries > 4) || recoveries > 12) {   // stop by itself; the next tap starts fresh
+        try { v.pause(); } catch (e) {}
+        started = false; root.classList.remove('playing'); paint();
+        return;
+      }
+      var delay = [0, 800, 1500, 3000, 6000, 10000][Math.min(recoveries - 1, 5)];
+      retryTimer = setTimeout(function () {
+        retryTimer = null;
+        if (recoveries >= 2) freshElement();
+        if (mode === 'device') useNetwork(at, wanted);
+        else useBest(at, wanted, false);
+      }, delay);
+    }
 
     var knownDuration = parseFloat(root.getAttribute('data-duration')) || 0;   // iOS only loads the file on the first tap
     function paint() {
-      var d = (isFinite(v.duration) && v.duration) || knownDuration, t = v.currentTime || 0, p = d ? t / d : 0;
+      var d = (isFinite(v.duration) && v.duration) || knownDuration;
+      var t = pendingSeek != null ? pendingSeek : (v.currentTime || 0), p = d ? Math.min(1, t / d) : 0;
       fill.style.width = (p * 100) + '%';
       knob.style.left = (p * 100) + '%';
       time.textContent = fmtTime(started && !v.ended ? t : Math.round(d));   // Wistia rounds the duration (10.7 s shows 0:11)
@@ -665,11 +760,20 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     function toggle() {
       if (!(v.paused || v.ended)) { v.pause(); return; }
       started = true;
+      // Broken or missing source: set a fresh one right inside the tap (iPad only allows play from a tap).
+      // A tap also cancels a retry that is still waiting, and starts the retry count afresh.
+      recoveries = 0; clearTimeout(retryTimer); retryTimer = null;
+      if (v.error || v.networkState === 3 || !v.getAttribute('src')) {
+        var at = v.ended ? 0 : lastGood;                       // carry on where it was, not from 0:00
+        if (v.error || v.networkState === 3) freshElement();
+        var u = deviceUrlReady[src];
+        setSource(u || src + '?r=' + Date.now(), u ? 'device' : 'network', at, false);
+      }
       var p = v.play();
       if (p && p.catch) p.catch(function (err) {
+        if (err && err.name === 'AbortError') return;          // a new source was set meanwhile; it carries on
         started = false; root.classList.remove('playing'); paint();
-        // No playable source: switch to the next source; the visitor's next tap plays it.
-        if (err && err.name === 'NotSupportedError') v.dispatchEvent(new Event('error'));
+        if (err && err.name === 'NotSupportedError') recover('cannot play this source');
       });
     }
 
@@ -681,35 +785,53 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       toggle();
     });
     root.addEventListener('pointermove', showBar);
-    v.addEventListener('play', function () { started = true; root.classList.add('playing'); bplay.innerHTML = ICONS.pause; bplay.setAttribute('aria-label', 'Pause'); showBar(); });
-    v.addEventListener('pause', function () { root.classList.remove('playing'); bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video'); showBar(); });
-    // At the end: straight back to the first frame, paused, play button shown (no automatic restart).
-    v.addEventListener('ended', function () {
-      started = false;
-      try { v.pause(); v.currentTime = 0; } catch (e) {}
-      root.classList.remove('playing', 'hide-bar');
-      bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video');
-      var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      if (fsEl === root) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      paint();
-    });
-    v.addEventListener('timeupdate', paint);
-    v.addEventListener('loadedmetadata', paint);
-    v.addEventListener('durationchange', paint);
+    // Everything a video element reports. Events from a replaced (old) element are ignored.
+    function wire(el) {
+      function on(name, fn) { el.addEventListener(name, function (e) { if (el === v) fn(e); }); }
+      on('error', function () { if (el.getAttribute('src')) recover('error ' + (el.error ? el.error.code : '?')); });
+      on('play', function () { started = true; root.classList.add('playing'); bplay.innerHTML = ICONS.pause; bplay.setAttribute('aria-label', 'Pause'); showBar(); });
+      on('pause', function () { root.classList.remove('playing'); bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video'); showBar(); });
+      // At the end: straight back to the first frame, paused, play button shown (no automatic restart).
+      on('ended', function () {
+        started = false; lastGood = 0;
+        try { el.pause(); el.currentTime = 0; } catch (e) {}
+        root.classList.remove('playing', 'hide-bar');
+        bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video');
+        var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl === root) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        paint();
+      });
+      on('timeupdate', function () { if (el.currentTime > 0 && !el.seeking) lastGood = el.currentTime; paint(); });
+      on('loadedmetadata', paint);
+      on('durationchange', paint);
+      on('seeked', function () { applySeek(); paint(); });
+    }
 
-    // Seeking (mouse and touch)
+    // Seeking (mouse and touch). Only one seek at a time: the next position waits until the previous seek is done,
+    // so dragging does not flood the decoder.
     var dragging = false;
+    function applySeek() {
+      if (pendingSeek == null) return;
+      var t = pendingSeek;
+      if (v.seeking) return;                     // applied on 'seeked'
+      pendingSeek = null;
+      try { v.currentTime = t; } catch (e) {}
+    }
     function seekTo(clientX) {
+      var d = (isFinite(v.duration) && v.duration) || 0;
+      if (!d) return;
       var r = seek.getBoundingClientRect(), p = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-      if (v.duration) { v.currentTime = p * v.duration; started = true; paint(); }
+      started = true; pendingSeek = Math.min(p * d, d - 0.05); paint(); applySeek();
     }
     seek.addEventListener('pointerdown', function (e) { e.stopPropagation(); dragging = true; try { seek.setPointerCapture(e.pointerId); } catch (x) {} seekTo(e.clientX); showBar(); });
     seek.addEventListener('pointermove', function (e) { if (dragging) seekTo(e.clientX); });
     seek.addEventListener('pointerup', function () { dragging = false; });
     seek.addEventListener('pointercancel', function () { dragging = false; });
     seek.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowRight') { v.currentTime = Math.min(v.duration || 0, v.currentTime + 2); started = true; paint(); }
-      if (e.key === 'ArrowLeft') { v.currentTime = Math.max(0, v.currentTime - 2); paint(); }
+      var d = (isFinite(v.duration) && v.duration) || 0;
+      if (!d) return;
+      if (e.key === 'ArrowRight') { started = true; pendingSeek = Math.min(d - 0.05, v.currentTime + 2); applySeek(); paint(); }
+      if (e.key === 'ArrowLeft') { pendingSeek = Math.max(0, v.currentTime - 2); applySeek(); paint(); }
     });
 
     root.querySelector('.b-vol').addEventListener('click', function (e) {
@@ -735,9 +857,35 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     });
 
     var api = {
-      video: v,
-      reset: function () { try { v.pause(); if (v.readyState) v.currentTime = 0; } catch (e) {} started = false; menu.classList.remove('open'); root.classList.remove('hide-bar'); paint(); },
-      pause: function () { try { v.pause(); } catch (e) {} }
+      get video() { return v; }, title: title,
+      mode: function () { return mode; },
+      recoveries: function () { return recoveries; },
+      reset: function () {
+        try { v.pause(); if (v.readyState) v.currentTime = 0; } catch (e) {}
+        pendingSeek = null; started = false; recoveries = 0; lastGood = 0; clearTimeout(retryTimer); retryTimer = null;
+        menu.classList.remove('open'); root.classList.remove('hide-bar'); paint();
+        if (v.error || v.networkState === 3) useBest(0, false, true);
+      },
+      pause: function () { try { v.pause(); } catch (e) {} },
+      // Called every second: catches a video that says it plays but does not move (freeze).
+      watch: function () {
+        if (retryTimer || v.paused || v.ended || !started) { lastMove = Date.now(); lastT = v.currentTime; return; }
+        if (v.currentTime !== lastT) {
+          lastT = v.currentTime; lastMove = Date.now();
+          if (recoveries && Date.now() - recoveredAt > 15000) recoveries = 0;
+          return;
+        }
+        // Still downloading over the internet (first visit on a slow line): be patient, that is not a freeze.
+        if (mode === 'network' && v.networkState === 2 && Date.now() - lastMove < 30000) return;
+        if (Date.now() - lastMove > 5000) recover('stalled (no progress for 5 s)');
+      },
+      // After the iPad was locked or the app was in the background: reload a lost source.
+      check: function () {
+        if (retryTimer) return;
+        if (v.error || v.networkState === 3) { freshElement(); useBest(started ? lastGood : 0, false, false); }
+        else if (!v.getAttribute('src')) useBest(started ? lastGood : 0, false, false);
+      },
+      upgradeToDevice: function () { if (mode !== 'device' && !started && v.paused) useBest(0, false, true); }
     };
     paint();
     return api;
@@ -745,6 +893,11 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   Array.prototype.forEach.call(document.querySelectorAll('.player'), function (el) { players.push(makePlayer(el)); });
   function pauseAllPlayers(rewind) { players.forEach(function (p) { rewind ? p.reset() : p.pause(); }); }
   function anyPlaying() { return players.some(function (p) { return !p.video.paused && !p.video.ended; }); }
+  setInterval(function () { players.forEach(function (p) { p.watch(); }); }, 1000);
+  function checkPlayers() { players.forEach(function (p) { p.check(); }); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkPlayers(); else pauseAllPlayers(false); });
+  window.addEventListener('pageshow', checkPlayers);
+  window.addEventListener('online', function () { players.forEach(function (p) { if (p.mode() === 'network') p.check(); }); });
 
   /* ================= Offline: service worker + video storage ================= */
   var swReady = false, reloadPending = false;
@@ -835,8 +988,11 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   window.addEventListener('orientationchange', function () { setTimeout(layoutVideos, 300); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutVideos);
   layoutVideos();
-  // Store the videos on the device (only downloads what is missing).
+  // Store the videos on the device (only downloads what is missing). Retried every minute and when the connection
+  // comes back, so a first open on a bad line still ends up with both copies.
   window.addEventListener('load', function () { setTimeout(function () { cacheVideos(false); }, 1500); flush(); });
+  setInterval(function () { if (!anyPlaying()) cacheVideos(false); }, 60000);
+  window.addEventListener('online', function () { setTimeout(function () { cacheVideos(false); }, 2000); });
 
   /* ================= Staff panel (5 quick taps on the logo) ================= */
   var staffOpen = false, taps = [];
@@ -861,7 +1017,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   });
   $('stCache').addEventListener('click', function () {
     $('stMsg').textContent = 'Downloading videos…';
-    cacheVideos(true).then(function () { $('stMsg').textContent = 'Videos stored. Reload to play them from the device.'; });
+    cacheVideos(true).then(function () { $('stMsg').textContent = 'Videos stored on this device.'; });
   });
   $('stClear').addEventListener('click', function () {
     var list = loadAll(), sent = list.filter(function (r) { return r.status === 'sent'; }).length;
@@ -928,7 +1084,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     $('stFsLabel').textContent = (keepFullscreen || fsOn) ? 'Exit full screen' : 'Full screen';
     Promise.all(VIDEOS.map(mediaCacheGet)).then(function (hits) {
       var stored = hits.filter(Boolean).length;
-      var fromDevice = !!(navigator.serviceWorker && navigator.serviceWorker.controller) && stored === VIDEOS.length;
+      var fromDevice = players.every(function (p) { return p.mode() === 'device'; });
       var videoErrors = Array.prototype.map.call(document.querySelectorAll('.player[data-last-error]'), function (p) { return p.getAttribute('data-title') + ': ' + p.getAttribute('data-last-error'); });
       var lines = [];
       lines.push('Internet: ' + (navigator.onLine ? '<span class="ok">online</span>' : '<span class="bad">offline</span>') + (CONFIG.sendToTally ? ' · registrations go to Tally form ' + CONFIG.tallyFormId : ' · <span class="bad">sending to Tally is off</span>'));
@@ -951,6 +1107,20 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   }
 
   updateProgress();
+
+  // Read-only hooks for testing and support (version, page, video state).
+  window.foGame = {
+    version: APP_VERSION,
+    page: function () { return currentPage; },
+    showPage: showPage, resetForm: resetForm,
+    videos: function () {
+      return players.map(function (p) {
+        var v = p.video;
+        return { title: p.title, mode: p.mode(), recoveries: p.recoveries(), t: +v.currentTime.toFixed(2), paused: v.paused,
+          readyState: v.readyState, networkState: v.networkState, error: v.error ? v.error.code : null };
+      });
+    }
+  };
 })();
 </script>
 </body>

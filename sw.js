@@ -1,7 +1,8 @@
-/* Service worker: keeps the page, font, images and videos on the device so the game opens and plays without internet.
-   Bump CORE when index.html or the small assets change in a way that must reach the iPad at once
-   (the page also refreshes itself in the background on every open). Videos live in MEDIA, which survives updates. */
-var CORE = 'fo-game-core-v5';   // v5 (1.3.0): one screen per page, no scrolling
+/* Service worker: keeps the page, font and images on the device so the game opens without internet.
+   The videos are NOT handled here: the page keeps its own copy of them (Cache Storage 'fo-game-media-v1') and plays
+   them from memory. Safari stalls and runs out of memory when a service worker answers its video byte-range requests.
+   Bump CORE for every release; the open page then reloads into it by itself between two visitors. */
+var CORE = 'fo-game-core-v7';   // v7 (1.4.1): videos never go through this worker; self-healing player with fresh elements
 var MEDIA = 'fo-game-media-v1';
 var CORE_FILES = [
   './', './index.html', './manifest.webmanifest',
@@ -27,40 +28,13 @@ self.addEventListener('activate', function (event) {
   );
 });
 
-function rangeResponse(request) {
-  return caches.match(request.url, { ignoreSearch: true }).then(function (cached) {
-    if (!cached) return fetch(request);
-    return cached.blob().then(function (blob) {
-      var size = blob.size, m = /bytes=(\d*)-(\d*)/.exec(request.headers.get('range') || '');
-      var start = 0, end = size - 1;
-      if (m) {
-        if (m[1] === '' && m[2] !== '') { start = Math.max(0, size - parseInt(m[2], 10)); }
-        else { start = parseInt(m[1] || '0', 10); if (m[2] !== '') end = Math.min(parseInt(m[2], 10), size - 1); }
-      }
-      if (start >= size || start > end) {
-        return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
-      }
-      return new Response(blob.slice(start, end + 1), {
-        status: 206, statusText: 'Partial Content',
-        headers: {
-          'Content-Type': cached.headers.get('Content-Type') || 'video/mp4',
-          'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
-          'Content-Length': String(end - start + 1),
-          'Accept-Ranges': 'bytes'
-        }
-      });
-    });
-  });
-}
-
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;            // Tally API etc. go straight to the network
+  if (url.origin !== self.location.origin) return;              // Tally API etc. go straight to the network
+  if (/\.mp4$/i.test(url.pathname)) return;                      // videos: never through the worker (see top)
   if (req.cache === 'reload' || req.cache === 'no-store') return; // explicit re-downloads bypass the cache
-
-  if (req.headers.get('range')) { event.respondWith(rangeResponse(req)); return; }
 
   if (req.mode === 'navigate') {
     // Serve the stored page at once; refresh the stored copy in the background for next time.
@@ -79,11 +53,16 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
+  // Only the app's own files are served from storage; anything else goes to the network untouched.
+  var scope = new URL(self.registration.scope).pathname;
+  var rel = url.pathname.indexOf(scope) === 0 ? url.pathname.slice(scope.length) : url.pathname;
+  if (!(rel === 'manifest.webmanifest' || /^assets\/[^/]+\.(png|jpg|woff2)$/.test(rel))) return;
+
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
       return fetch(req).then(function (res) {
-        if (res && res.ok && res.status === 200 && res.type === 'basic' && !/\.mp4$/i.test(url.pathname)) {
+        if (res && res.ok && res.status === 200 && res.type === 'basic') {
           var copy = res.clone();
           caches.open(CORE).then(function (c) { c.put(req, copy); });
         }
