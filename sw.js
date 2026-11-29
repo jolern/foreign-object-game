@@ -2,7 +2,7 @@
    The videos are NOT handled here: the page keeps its own copy of them (Cache Storage 'fo-game-media-v1') and plays
    them from memory. Safari stalls and runs out of memory when a service worker answers its video byte-range requests.
    Bump CORE for every release; the open page then reloads into it by itself between two visitors. */
-var CORE = 'fo-game-core-v7';   // v7 (1.4.1): videos never go through this worker; self-healing player with fresh elements
+var CORE = 'fo-game-core-v8';   // v8 (1.4.2): crash log in the staff panel
 var MEDIA = 'fo-game-media-v1';
 var CORE_FILES = [
   './', './index.html', './manifest.webmanifest',

@@ -317,7 +317,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
     }
   };
-  var APP_VERSION = '1.4.1';
+  var APP_VERSION = '1.4.2';
   var STORE_KEY = 'fo-game:registrations';
   var MEDIA_CACHE = 'fo-game-media-v1';
   var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
@@ -335,6 +335,40 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmtTime(sec) { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+
+  /* ================= Health log (shown in the staff panel) =================
+     Each open of the app is a session. A session that ends without the page being closed or put in the background
+     means the iPad killed the page (crash or out of memory): the next open marks it as an unexpected restart.
+     Script errors and video recoveries are kept too (last 60). Stored on the device only. */
+  var HEALTH_KEY = 'fo-game:health';
+  function healthLoad() {
+    try { var h = JSON.parse(localStorage.getItem(HEALTH_KEY)); if (h && h.sessions && h.events) return h; } catch (e) {}
+    return { sessions: [], events: [] };
+  }
+  function healthSave(h) { try { localStorage.setItem(HEALTH_KEY, JSON.stringify(h)); } catch (e) {} }
+  function healthEvent(kind, msg) {
+    var h = healthLoad();
+    h.events.push({ t: new Date().toISOString(), k: kind, m: String(msg == null ? '' : msg).slice(0, 200) });
+    h.events = h.events.slice(-60); healthSave(h);
+  }
+  var sessionId = uuid();
+  function markSession(patch) {
+    var h = healthLoad();
+    for (var i = h.sessions.length - 1; i >= 0; i--) if (h.sessions[i].id === sessionId) { for (var k in patch) h.sessions[i][k] = patch[k]; break; }
+    healthSave(h);
+  }
+  (function () {
+    var h = healthLoad(), prev = h.sessions[h.sessions.length - 1];
+    if (prev && !prev.closed) prev.crashed = true;
+    h.sessions.push({ id: sessionId, start: new Date().toISOString(), v: APP_VERSION, alive: Date.now(), closed: false });
+    h.sessions = h.sessions.slice(-30);
+    healthSave(h);
+  })();
+  window.addEventListener('pagehide', function () { markSession({ closed: true, end: new Date().toISOString() }); });
+  document.addEventListener('visibilitychange', function () { markSession(document.hidden ? { closed: true } : { closed: false, alive: Date.now() }); });
+  setInterval(function () { markSession({ alive: Date.now() }); }, 30000);
+  window.addEventListener('error', function (e) { healthEvent('error', (e.message || 'error') + ' ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
+  window.addEventListener('unhandledrejection', function (e) { healthEvent('promise', e.reason && (e.reason.message || e.reason)); });
 
   /* ================= Local store (every registration is kept on the device) ================= */
   var memoryStore = [];
@@ -672,6 +706,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     function log(msg) {
       root.setAttribute('data-last-error', msg + ' @ ' + (mode || 'none') + ' ' + new Date().toLocaleTimeString());
       if (window.console && console.warn) console.warn('[video]', title, msg, mode);
+      healthEvent('video', title + ': ' + msg + ' @ ' + (mode || 'none'));
     }
 
     // Set a source; optionally go back to a position and keep playing once it has loaded.
@@ -1094,6 +1129,11 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       lines.push('Full screen: ' + (isHomeScreenApp() && !fsOn ? '<span class="ok">yes (Home Screen app, no Safari X)</span>' : fsOn ? '<span class="ok">on</span> (Safari shows its exit X)' : keepFullscreen ? 'on, comes back at the next touch' : fsSupported() ? 'off' : 'not available here') +
         ' · ' + (isHomeScreenApp() ? 'running as Home Screen app' : 'running in the browser'));
       if (failed) lines.push('<span class="bad">' + failed + ' entr' + (failed === 1 ? 'y' : 'ies') + ' refused by Tally</span>: check the form was not changed; they stay here and in the CSV.');
+      var h = healthLoad(), crashes = h.sessions.filter(function (s) { return s.crashed; });
+      lines.push('Version ' + APP_VERSION + ' · opened ' + h.sessions.length + ' times (last 30) · unexpected restarts: ' +
+        (crashes.length ? '<span class="bad">' + crashes.length + '</span> (last ' + esc(new Date(crashes[crashes.length - 1].alive || crashes[crashes.length - 1].start).toLocaleString()) + ', ' + esc(crashes[crashes.length - 1].v) + ')' : '<span class="ok">0</span>'));
+      var ev = h.events.slice(-8).reverse();
+      if (ev.length) lines.push('Last events: ' + ev.map(function (e) { return esc(new Date(e.t).toLocaleTimeString() + ' ' + e.k + ': ' + e.m); }).join(' · '));
       $('stStatus').innerHTML = lines.join('<br>');
     });
     var rows = list.slice(-50).reverse().map(function (r) {
