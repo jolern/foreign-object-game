@@ -32,6 +32,9 @@
 html{line-height:1.15;-webkit-text-size-adjust:100%;text-size-adjust:100%;box-sizing:border-box;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;color:var(--text);font-size:16px;background:var(--bg)}
 *,::before,::after{box-sizing:inherit;padding:0;margin:0}
 html,body{height:100%;width:100%}
+/* One screen per page: no scrolling and no rubber-band bounce (iPad); touch scrolling is also blocked in script */
+html,body{overflow:hidden;overscroll-behavior:none}
+@media (max-height:700px){.main .logo img{margin-top:28px}.main .page{margin-top:28px;margin-bottom:16px}}
 body{margin:0;font-family:"Space Grotesk",sans-serif;font-size:16px;background:var(--bg);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 html:fullscreen{background:var(--bg);overflow-y:auto}
 html:-webkit-full-screen{background:var(--bg);overflow-y:auto}
@@ -314,7 +317,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
     }
   };
-  var APP_VERSION = '1.2.1';
+  var APP_VERSION = '1.3.0';
   var STORE_KEY = 'fo-game:registrations';
   var MEDIA_CACHE = 'fo-game-media-v1';
   var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
@@ -475,6 +478,14 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       flush();
     });
   });
+
+  /* ================= One screen, no scrolling ================= */
+  // Blocks page scrolling and the iPad bounce. The video seek bar still works (pointer events) and the staff
+  // panel list can still scroll.
+  document.addEventListener('touchmove', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.staff')) return;
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
 
   /* ================= Pages and kiosk reset ================= */
   var thanksTimer = null;
