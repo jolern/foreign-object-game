@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en" translate="yes">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+<title>How many foreign objects can you spot?</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Spot it">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* ---------- Font: the same faces Tally loads (Space Grotesk 400 + 500; heavier weights are synthesized, as on Tally) ---------- */
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:400;font-display:swap;src:url(assets/space-grotesk-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:400;font-display:swap;src:url(assets/space-grotesk-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500;font-display:swap;src:url(assets/space-grotesk-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:500;font-display:swap;src:url(assets/space-grotesk-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* ---------- Base (Tally's reset and theme) ---------- */
+:root{
+  --text:#122D1F; --accent:#1A786B; --btn-bg:#122D1F; --btn-text:#D6FFF6; --bg:#ffffff; --error:#B20110;
+  --focus-ring:rgba(78,151,141,.36);
+  --font-family:'Inter',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+}
+html{line-height:1.15;-webkit-text-size-adjust:100%;text-size-adjust:100%;box-sizing:border-box;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;color:var(--text);font-size:16px;background:var(--bg)}
+*,::before,::after{box-sizing:inherit;padding:0;margin:0}
+html,body{height:100%;width:100%}
+body{margin:0;font-family:"Space Grotesk",sans-serif;font-size:16px;background:var(--bg);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,input{font-family:inherit;font-size:100%;line-height:1.15;margin:0;overflow:visible}
+button{text-transform:none;border-style:none;padding:0;-webkit-appearance:none;appearance:none}
+input{-webkit-appearance:none;appearance:none}
+
+/* ---------- Layout ---------- */
+.main{display:flex;flex-direction:column;width:100%;height:auto;min-height:100vh;min-height:100dvh;position:relative}
+.progress{position:absolute;top:0;left:0;padding:10px 0;display:flex;align-items:center;z-index:999;width:100%}
+.progress-item{position:relative;margin:0 5px;height:4px;background-color:rgba(18,45,31,.09);width:100%;border-radius:4px;transition:background-color .3s ease-in-out}
+.progress-item::after{content:"";position:absolute;top:0;left:0;height:100%;width:var(--completion,25%);background-color:rgba(18,45,31,.4);transition:width .3s ease-in-out;border-radius:4px}
+.progress-item:first-child{margin-left:10px}
+.progress-item:last-child{margin-right:10px}
+.wrap{width:100%;max-width:700px;margin:0 auto}
+.logo{position:relative;z-index:2}
+.logo img{display:block;width:100px;height:100px;object-fit:cover;border-radius:50%;margin-top:50px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.page{width:100%;max-width:700px;margin:50px auto;flex:1 1 0%;display:flex;flex-direction:column}
+.page[hidden]{display:none}
+@media (max-width:758px){.wrap,.page{max-width:min(700px,calc(100vw - 50px))}}
+@media (max-width:576px){.page{padding-bottom:56px}}
+
+/* ---------- Blocks ---------- */
+.block{padding:1px 0;white-space:pre-wrap;word-break:break-word}
+.block:empty{padding:0}
+.block-embed{padding:1px 0}
+h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.5rem;margin:0}
+@media (max-width:758px){h1.form-title{padding-bottom:2rem;font-size:2rem}}
+.text{line-height:1.5;min-height:35px;padding-top:3px;padding-bottom:8px}
+.title-content{position:relative;display:inline-flex;padding-top:1.25rem;padding-bottom:.625rem}
+.title-content h3{margin:0;font-size:1.25rem;font-weight:600;line-height:1.25;padding-right:5px}
+.title-content h3:empty{padding-right:0}
+@media (max-width:758px){.title-content h3{font-size:1.125rem}}
+.req{position:absolute;top:auto;right:auto;bottom:14.5px;left:0;z-index:1;display:flex;justify-content:center;align-items:center;width:16px;height:16px;min-width:16px;min-height:16px;border-radius:50%;background-color:rgb(230,233,231);color:var(--text);font-size:14px;font-weight:900;text-align:center;cursor:pointer;visibility:hidden}
+.req.placed{visibility:visible}
+.req>span{position:relative;top:2px}
+.req .tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);display:inline-block;opacity:0;visibility:hidden;z-index:999;border-radius:4px;padding:4px 8px;transition:opacity .2s ease-out;pointer-events:none;line-height:16px;font-family:var(--font-family);text-transform:none;text-align:center;font-size:13px;font-weight:600;color:#fff;background:#000;white-space:nowrap}
+.req:hover .tip,.req.show-tip .tip{opacity:1;visibility:visible}
+
+/* Embeds (video) */
+.embed-pad{padding:4px 0}
+.embed-inline{display:inline-block;max-width:100%}   /* Tally sets the width to min(700px, column) in script */
+.embed-box{position:relative;max-width:100%;width:700px}
+.embed-box>.player{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:auto;-webkit-user-select:none;user-select:none}
+
+/* Inputs */
+.input-block{position:relative;margin-bottom:10px}
+.input-wrap{position:relative;display:inline-block;max-width:320px;width:100%}
+@media (max-width:758px){.input-wrap{min-width:100%}}
+.input{width:100%;height:36px;padding:0 10px;box-shadow:rgba(0,0,0,.12) 0 1px 1px 0,rgba(25,51,38,.16) 0 0 0 1px,rgba(25,51,38,.08) 0 2px 5px 0;border:0;border-radius:8px;outline:none;background-color:rgba(255,255,255,.5);color:var(--text);caret-color:var(--text);font-size:16px;line-height:1.15}
+.input:placeholder-shown{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media (hover:hover){.input:hover{box-shadow:rgba(0,0,0,.12) 0 1px 1px 0,rgba(25,51,38,.16) 0 0 0 1px,rgba(25,51,38,.08) 0 3px 9px 0,rgba(25,51,38,.08) 0 2px 5px 0}}
+.input:focus,.input:focus-within{box-shadow:var(--focus-ring) 0 0 0 4px,rgba(25,51,38,.16) 0 0 0 1px}
+.input::placeholder{color:rgb(174,184,179)}
+.error{display:flex;justify-content:space-between;padding-top:5px;font-size:12px;line-height:15px;color:var(--error)}
+
+/* Columns */
+.columns{display:flex}
+.col{width:33.3333%}
+.col-1{padding-left:0;padding-right:6.66667px}
+.col-2{padding-left:3.33333px;padding-right:3.33333px}
+.col-3{padding-left:6.66667px;padding-right:0}
+.col .input-wrap{min-width:100%}
+@media (max-width:576px){.columns{flex-direction:column}.col{width:100%;padding:0}}
+
+/* Buttons */
+.buttons{display:flex;justify-content:space-between;margin:10px 0}
+.buttons>div{display:flex;min-width:0}
+.btn{position:relative;cursor:pointer;transition:background-color 100ms ease-in-out,border-color 100ms ease-in-out,outline 100ms ease-in-out;line-height:1;color:inherit;display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;text-align:center;vertical-align:middle;text-decoration:none;overflow:hidden;transform:translateZ(0);border:0;outline:transparent solid 2px;outline-offset:-1px;height:36px;font-size:15px;border-radius:8px;padding:0 .9em;gap:.5em;background:var(--btn-bg)}
+.btn:focus-visible{outline:var(--focus-ring) solid 4px}
+@media (hover:hover){.btn:hover:not([disabled]){background:rgba(18,45,31,.75)}}
+.btn .part{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;vertical-align:middle;transition:opacity 100ms ease-in-out,color 100ms ease-in-out;font-weight:600;transform:translateZ(0);color:var(--btn-text);gap:.5em}
+.btn i.part{font-style:normal;margin-right:-.15em;margin-left:-.1em}
+.btn i.part svg{width:1.2em;height:1.2em}
+.btn .loader{position:absolute;inset:0;gap:0;opacity:0;pointer-events:none}
+.btn .loader svg{width:1.2em;height:1.2em;animation:spin 1s linear infinite;animation-play-state:paused}
+.btn.loading .label,.btn.loading i.part{opacity:0}
+.btn.loading .loader{opacity:1}
+.btn.loading .loader svg{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- Video player (styled like the Wistia player used on Tally) ---------- */
+.player{background:#000;border-radius:12px;overflow:hidden;isolation:isolate;-webkit-mask-image:-webkit-radial-gradient(white,black)}
+.player video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.player .surface{position:absolute;inset:0;z-index:1;cursor:pointer}
+.player .bpb{position:absolute;z-index:3;left:50%;top:50%;width:125px;height:80px;margin:-40px 0 0 -62.5px;border-radius:9px;background:rgb(18,44,31);cursor:pointer;transition:opacity .2s,background-color .15s;display:flex;align-items:center;justify-content:center}
+@media (hover:hover){.player .bpb:hover{background:rgba(18,44,31,.85)}}
+.player .bpb svg{position:absolute;left:0;top:0;width:125px;height:80px}
+.player.playing .bpb{opacity:0;pointer-events:none}
+.player .bar{position:absolute;z-index:4;left:3px;right:3px;bottom:3px;height:34px;border-radius:9px;background:rgba(18,44,31,.85);display:flex;align-items:stretch;color:#fff;transition:opacity .25s ease}
+.player.hide-bar .bar{opacity:0;pointer-events:none}
+.player .bar button{width:40px;height:34px;flex:0 0 40px;background:transparent;color:#fff;cursor:pointer;display:block}
+.player .bar button svg{width:40px;height:34px;display:block}
+.player .bar .b-play{border-radius:9px 0 0 9px}
+.player .bar .b-fs{border-radius:0 9px 9px 0}
+.player .time{flex:0 0 36px;width:36px;display:flex;align-items:center;justify-content:center;font:600 13px/1 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;color:#fff}
+.player .seek{position:relative;flex:1 1 auto;margin:0 10px 0 15px;cursor:pointer;touch-action:none}
+.player .seek .track{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:rgba(255,255,255,.4)}
+.player .seek .fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:#fff}
+.player .seek .knob{position:absolute;top:50%;left:0;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#fff}
+.player .b-vol .x{opacity:0}
+.player.muted .b-vol .x{opacity:1}
+.player.muted .b-vol .wave{opacity:0}
+.player .menu{position:absolute;z-index:5;right:46px;bottom:43px;min-width:132px;padding:6px 0;border-radius:9px;background:rgba(18,44,31,.92);color:#fff;font:500 13px/1 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;display:none}
+.player .menu.open{display:block}
+.player .menu .mh{padding:6px 14px 8px;opacity:.7;font-size:12px}
+.player .menu button{display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;padding:0 14px;background:transparent;color:#fff;font:inherit;cursor:pointer}
+.player .menu button.on::after{content:"✓";font-size:12px}
+.player:fullscreen{border-radius:0;width:100%;height:100%}
+.player:-webkit-full-screen{border-radius:0;width:100%;height:100%}
+
+/* ---------- Staff panel (hidden; 5 quick taps on the logo) ---------- */
+.staff{position:fixed;inset:0;z-index:2000;background:rgba(18,45,31,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;-webkit-overflow-scrolling:touch}
+.staff.open{display:flex}
+.staff .card{background:#fff;border-radius:12px;width:100%;max-width:640px;padding:24px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.staff h2{font-size:1.25rem;font-weight:600;line-height:1.25;margin-bottom:14px}
+.staff .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.staff .stat{border-radius:8px;padding:10px 12px;box-shadow:rgba(25,51,38,.16) 0 0 0 1px}
+.staff .stat b{display:block;font-size:1.5rem;font-weight:600;line-height:1.2}
+.staff .stat span{font-size:12px;opacity:.75}
+.staff .status{font-size:14px;line-height:1.6;margin-bottom:14px}
+.staff .status .ok{color:#148120;font-weight:600}
+.staff .status .bad{color:var(--error);font-weight:600}
+.staff .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.staff .btn.ghost{background:#fff;box-shadow:rgba(25,51,38,.16) 0 0 0 1px}
+.staff .btn.ghost .part{color:var(--text)}
+@media (hover:hover){.staff .btn.ghost:hover:not([disabled]){background:rgba(18,45,31,.05)}}
+.staff .btn[disabled]{opacity:.45;cursor:default}
+.staff table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.35}
+.staff th,.staff td{text-align:left;padding:6px 6px;border-bottom:1px solid rgba(18,45,31,.09);vertical-align:top;white-space:normal;word-break:break-word}
+.staff th{font-weight:600;font-size:12px;opacity:.75}
+.staff .pill{display:inline-block;font-size:11px;font-weight:600;border-radius:10px;padding:2px 7px;white-space:nowrap}
+.staff .pill.sent{background:#E9FAEB;color:#10651A}
+.staff .pill.pending{background:#FFF7D1;color:#8C6512}
+.staff .pill.failed{background:#FFECEC;color:#B20110}
+.staff .note{font-size:12px;opacity:.7;margin-top:12px;line-height:1.5}
+.staff .msg{font-size:13px;min-height:18px;margin:-6px 0 10px;color:#10651A}
+</style>
+</head>
+<body>
+<main class="main" id="main">
+  <div class="progress" id="progress"><div class="progress-item" id="progressItem"></div></div>
+
+  <div class="wrap"><div class="logo"><img id="logo" src="assets/logo.png" alt="" draggable="false"></div></div>
+
+  <!-- Page 1: the form -->
+  <section class="page" id="pageForm">
+    <form id="form" novalidate autocomplete="off">
+      <div class="block"><h1 class="form-title">How many foreign objects can you spot?</h1></div>
+
+      <div class="block"><div class="text"><span style="font-weight: bold;">Video </span></div></div>
+
+      <div class="block-embed"><div class="embed-pad"><div class="embed-inline"><div class="embed-box" style="padding-top:58%">
+        <div class="player" data-src="assets/video-1.mp4" data-poster="assets/poster-1.jpg" data-title="FM Detection High render"></div>
+      </div></div></div></div>
+
+      <div class="block"><div class="text"><span style="font-weight: bold;">Video 2</span></div></div>
+
+      <div class="block-embed"><div class="embed-pad"><div class="embed-inline"><div class="embed-box" style="padding-top:114.571%">
+        <div class="player" data-src="assets/video-2.mp4" data-poster="assets/poster-2.jpg" data-title="FM Detection 2"></div>
+      </div></div></div></div>
+
+      <div class="block"><div><div class="title-content"><h3 id="label_count">How many foreign objects can you spot?</h3><div class="req" aria-hidden="true"><span>*</span><div class="tip">Required</div></div></div></div></div>
+      <div class="block"><div class="input-block" data-field="count"><div class="input-wrap"><input class="input" id="count" name="count" type="text" inputmode="numeric" value="0" required aria-labelledby="label_count" aria-required="true" autocomplete="off" autocorrect="off" spellcheck="false"></div></div></div>
+
+      <div class="columns">
+        <div class="col col-1">
+          <div class="block"><div><div class="title-content"><h3 id="label_first">First name</h3><div class="req" aria-hidden="true"><span>*</span><div class="tip">Required</div></div></div></div></div>
+          <div class="block"><div class="input-block" data-field="firstName"><div class="input-wrap"><input class="input" id="firstName" name="firstName" type="text" required aria-labelledby="label_first" aria-required="true" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"></div></div></div>
+        </div>
+        <div class="col col-2">
+          <div class="block"><div><div class="title-content"><h3 id="label_last">Last name</h3><div class="req" aria-hidden="true"><span>*</span><div class="tip">Required</div></div></div></div></div>
+          <div class="block"><div class="input-block" data-field="lastName"><div class="input-wrap"><input class="input" id="lastName" name="lastName" type="text" required aria-labelledby="label_last" aria-required="true" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"></div></div></div>
+        </div>
+        <div class="col col-3">
+          <div class="block"><div class="text"></div></div>
+        </div>
+      </div>
+
+      <div class="block"><div><div class="title-content"><h3 id="label_email">Business email</h3><div class="req" aria-hidden="true"><span>*</span><div class="tip">Required</div></div></div></div></div>
+      <div class="block"><div class="input-block" data-field="email"><div class="input-wrap"><input class="input" id="email" name="email" type="email" inputmode="email" required aria-labelledby="label_email" aria-required="true" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></div></div></div>
+
+      <div class="block"><div class="text"></div></div>
+
+      <div class="buttons"><div>
+        <button type="submit" class="btn" id="submitBtn">
+          <span class="part label">Give it a shot</span><i class="part" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></i><span class="part loader" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg></span>
+        </button>
+      </div></div>
+    </form>
+  </section>
+
+  <!-- Page 2: thank-you page (Tally's custom thank-you page) -->
+  <section class="page" id="pageThanks" hidden tabindex="-1">
+    <div class="block"><div><div class="title-content"><h3>Hard to find them all, right?</h3></div></div></div>
+    <div class="block"><div class="text"><p><span style="font-weight: bold;">The answer: 29 foreign objects!</span></p>
+<p>Now imagine doing that on a production line, at full speed, all shift long. That’s where Polysense comes in: our inline inspection spots foreign objects automatically.</p>
+<p>Thanks for playing! Head to the bar and enjoy a treat from us.</p></div></div>
+    <div class="block"><div class="text"></div></div>
+  </section>
+</main>
+
+<!-- Staff panel -->
+<div class="staff" id="staff" role="dialog" aria-modal="true" aria-label="Staff panel">
+  <div class="card">
+    <h2>Staff panel</h2>
+    <div class="stats">
+      <div class="stat"><b id="stTotal">0</b><span>on this device</span></div>
+      <div class="stat"><b id="stSent">0</b><span>sent to Tally</span></div>
+      <div class="stat"><b id="stWait">0</b><span>waiting to send</span></div>
+    </div>
+    <div class="status" id="stStatus"></div>
+    <div class="msg" id="stMsg"></div>
+    <div class="row">
+      <button class="btn" id="stSync" type="button"><span class="part">Send waiting now</span></button>
+      <button class="btn ghost" id="stExport" type="button"><span class="part">Export CSV</span></button>
+      <button class="btn ghost" id="stCache" type="button"><span class="part">Download videos again</span></button>
+      <button class="btn ghost" id="stClose" type="button"><span class="part">Close</span></button>
+    </div>
+    <table><thead><tr><th>Time</th><th>Name</th><th>Email</th><th>Guess</th><th>Tally</th></tr></thead><tbody id="stRows"></tbody></table>
+    <div class="row" style="margin-top:14px;margin-bottom:0">
+      <button class="btn ghost" id="stClear" type="button"><span class="part">Remove sent entries from this device</span></button>
+    </div>
+    <p class="note" id="stNote"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Settings ================= */
+  var CONFIG = {
+    tallyFormId: 'RWKYeJ',
+    tallyApi: 'https://api.tally.so',
+    sendToTally: true,              // false = keep registrations on this device only
+    thankYouResetSeconds: 30,       // thank-you page returns to an empty form after this
+    idleResetSeconds: 180,          // a half-filled form is cleared after this much inactivity
+    retryEverySeconds: 30,          // how often waiting registrations are retried
+    correctAnswer: 29,
+    // Tally question IDs (block groupUuid) from the live form RWKYeJ
+    fields: {
+      count:     'daef110d-0f2a-4f72-88fb-f14fa4a0a942',
+      firstName: '39eebfc7-ebd7-40e1-92e8-a75d0d73b77d',
+      lastName:  'acd2d8a7-2292-4772-ac19-42c8f3e235e6',
+      email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
+    }
+  };
+  var APP_VERSION = '1.0.0';
+  var STORE_KEY = 'fo-game:registrations';
+  var MEDIA_CACHE = 'fo-game-media-v1';
+  var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ================= Helpers ================= */
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) { try { return crypto.randomUUID(); } catch (e) {} }
+    var b = new Uint8Array(16);
+    (window.crypto || window.msCrypto).getRandomValues(b);
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmtTime(sec) { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+
+  /* ================= Local store (every registration is kept on the device) ================= */
+  var memoryStore = [];
+  function loadAll() {
+    try { var raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : memoryStore; } catch (e) { return memoryStore; }
+  }
+  function saveAll(list) {
+    memoryStore = list;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
+  }
+  function updateRecord(id, patch) {
+    var list = loadAll();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { for (var k in patch) list[i][k] = patch[k]; }
+    saveAll(list);
+  }
+  if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) {} }
+
+  /* ================= Sending to Tally (same endpoint the Tally page uses) ================= */
+  var inFlight = {};
+  function sendOne(rec) {
+    var responses = {};
+    responses[CONFIG.fields.count] = rec.count;
+    responses[CONFIG.fields.firstName] = rec.firstName;
+    responses[CONFIG.fields.lastName] = rec.lastName;
+    responses[CONFIG.fields.email] = rec.email;
+    var body = JSON.stringify({
+      sessionUuid: rec.sessionUuid, respondentUuid: rec.respondentUuid,
+      responses: responses, captchas: {}, isCompleted: true, locale: 'en'
+    });
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
+    inFlight[rec.id] = true;
+    return fetch(CONFIG.tallyApi + '/forms/' + CONFIG.tallyFormId + '/respond', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body,
+      signal: ctrl ? ctrl.signal : undefined, credentials: 'omit', mode: 'cors'
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var data = null; try { data = JSON.parse(t); } catch (e) {}
+        if (res.ok && data && data.submissionId) {
+          updateRecord(rec.id, { status: 'sent', sentAt: new Date().toISOString(), submissionId: data.submissionId, error: null });
+          return 'sent';
+        }
+        var retryable = res.status >= 500 || res.status === 408 || res.status === 429 || (res.ok && !data);
+        updateRecord(rec.id, {
+          status: retryable ? 'pending' : 'failed', attempts: (rec.attempts || 0) + 1,
+          error: 'HTTP ' + res.status + (data && (data.errorType || data.message) ? ' ' + (data.errorType || data.message) : '')
+        });
+        return retryable ? 'pending' : 'failed';
+      });
+    }).catch(function (err) {
+      updateRecord(rec.id, { status: 'pending', attempts: (rec.attempts || 0) + 1, error: String(err && err.name === 'AbortError' ? 'timeout' : (err && err.message) || err) });
+      return 'pending';
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      delete inFlight[rec.id];
+      renderStaff();
+      return r;
+    });
+  }
+  var flushing = null;
+  function flush(includeFailed) {
+    if (!CONFIG.sendToTally) return Promise.resolve();
+    if (flushing) return flushing;
+    flushing = (function next() {
+      var list = loadAll().filter(function (r) { return (r.status === 'pending' || (includeFailed && r.status === 'failed')) && !inFlight[r.id]; });
+      if (!list.length) return Promise.resolve();
+      return sendOne(list[0]).then(function (res) { if (res === 'sent' || res === 'failed') return next(); });
+    })().then(function () { flushing = null; }, function () { flushing = null; });
+    return flushing;
+  }
+  window.addEventListener('online', function () { flush(); renderStaff(); });
+  window.addEventListener('offline', renderStaff);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) flush(); });
+  setInterval(function () { flush(); }, CONFIG.retryEverySeconds * 1000);
+
+  /* ================= Form ================= */
+  var form = $('form'), btn = $('submitBtn');
+  var inputs = { count: $('count'), firstName: $('firstName'), lastName: $('lastName'), email: $('email') };
+  var order = ['count', 'firstName', 'lastName', 'email'];
+  var submittedOnce = false;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function validateField(name) {
+    var v = inputs[name].value, t = v.trim();
+    if (!t) return 'Please enter a value';
+    if (name === 'count' && v.length > 2) return 'Please enter 2 characters or less';
+    if (name === 'email' && !EMAIL_RE.test(t)) return 'Please enter a valid email';
+    return null;
+  }
+  function showError(name, msg) {
+    var block = form.querySelector('[data-field="' + name + '"] .input-wrap');   // Tally renders the message inside the input wrapper
+    var el = block.querySelector('.error');
+    var input = inputs[name];
+    if (msg) {
+      if (!el) { el = document.createElement('div'); el.className = 'error'; el.setAttribute('role', 'alert'); el.id = 'error_' + name; block.appendChild(el); }
+      el.innerHTML = '<span>' + esc(msg) + '</span>';
+      input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', el.id);
+    } else {
+      if (el) el.remove();
+      input.setAttribute('aria-invalid', 'false'); input.removeAttribute('aria-describedby');
+    }
+  }
+  function updateProgress() {
+    var answered = order.filter(function (n) { return inputs[n].value.trim() !== ''; }).length;
+    $('progressItem').style.setProperty('--completion', (answered / order.length * 100) + '%');
+  }
+  order.forEach(function (n) {
+    inputs[n].addEventListener('input', function () {
+      updateProgress();
+      if (submittedOnce) showError(n, validateField(n));
+    });
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (btn.classList.contains('loading')) return;
+    submittedOnce = true;
+    var first = null;
+    order.forEach(function (n) { var m = validateField(n); showError(n, m); if (m && !first) first = n; });
+    placeRequired();
+    if (first) { inputs[first].focus(); return; }
+
+    var rec = {
+      id: uuid(), createdAt: new Date().toISOString(),
+      count: inputs.count.value.trim(), firstName: inputs.firstName.value.trim(),
+      lastName: inputs.lastName.value.trim(), email: inputs.email.value.trim(),
+      sessionUuid: uuid(), respondentUuid: uuid(),
+      status: CONFIG.sendToTally ? 'pending' : 'local', attempts: 0, sentAt: null, submissionId: null, error: null
+    };
+    var list = loadAll(); list.push(rec); saveAll(list);   // saved on the device before anything else
+
+    btn.classList.add('loading');
+    var sending = CONFIG.sendToTally ? sendOne(rec) : Promise.resolve();
+    // Never keep a visitor waiting on a slow connection: thank-you page after 1.2 s at most.
+    Promise.race([sending, new Promise(function (r) { setTimeout(r, 1200); })]).then(function () {
+      btn.classList.remove('loading');
+      showThanks();
+      flush();
+    });
+  });
+
+  /* ================= Pages and kiosk reset ================= */
+  var thanksTimer = null;
+  function showThanks() {
+    pauseAllPlayers(true);
+    $('pageForm').hidden = true;
+    $('pageThanks').hidden = false;
+    $('progress').style.display = 'none';
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    window.scrollTo(0, 0);
+    scheduleThanksReset();
+  }
+  function scheduleThanksReset() {
+    clearTimeout(thanksTimer);
+    thanksTimer = setTimeout(function () {
+      if (staffOpen) { scheduleThanksReset(); return; }   // never pull the page away while staff use the panel
+      resetForm();
+    }, CONFIG.thankYouResetSeconds * 1000);
+  }
+  function resetForm() {
+    clearTimeout(thanksTimer);
+    submittedOnce = false;
+    form.reset();
+    inputs.count.value = '0';
+    order.forEach(function (n) { showError(n, null); });
+    pauseAllPlayers(true);
+    $('pageThanks').hidden = true;
+    $('pageForm').hidden = false;
+    $('progress').style.display = '';
+    updateProgress();
+    window.scrollTo(0, 0);
+    requestAnimationFrame(placeRequired);
+  }
+  function formIsDirty() {
+    if (!$('pageForm').hidden) {
+      if (inputs.count.value !== '0') return true;
+      for (var i = 1; i < order.length; i++) if (inputs[order[i]].value) return true;
+      if (window.scrollY > 60) return true;
+    }
+    return false;
+  }
+  var lastActivity = Date.now();
+  ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(function (ev) {
+    document.addEventListener(ev, function () { lastActivity = Date.now(); }, { passive: true, capture: true });
+  });
+  window.addEventListener('scroll', function () { lastActivity = Date.now(); }, { passive: true });
+  setInterval(function () {
+    var idle = Date.now() - lastActivity > CONFIG.idleResetSeconds * 1000;
+    if (staffOpen) { if (idle) closeStaff(); return; }      // the panel lists emails: close it when left open
+    if (idle && formIsDirty() && !anyPlaying()) resetForm();
+  }, 5000);
+
+  /* ================= Required indicator (placed after the last word, as Tally does) ================= */
+  function placeRequired() {
+    var tcs = document.querySelectorAll('#pageForm .title-content');
+    for (var i = 0; i < tcs.length; i++) {
+      var tc = tcs[i], h3 = tc.querySelector('h3'), req = tc.querySelector('.req');
+      if (!req || !h3.firstChild) continue;
+      var range = document.createRange(); range.selectNodeContents(h3);
+      var rects = range.getClientRects(); if (!rects.length) continue;
+      var last = rects[rects.length - 1], tcr = tc.getBoundingClientRect();
+      var cs = getComputedStyle(h3), lh = parseFloat(cs.lineHeight) || 25;
+      var padB = parseFloat(getComputedStyle(tc).paddingBottom) || 10;
+      req.style.left = (last.right - tcr.left + parseFloat(cs.paddingRight || 5)) + 'px';
+      req.style.bottom = (padB + (lh - 16) / 2) + 'px';
+      req.classList.add('placed');
+    }
+  }
+  window.addEventListener('resize', placeRequired);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeRequired);
+  placeRequired();
+  Array.prototype.forEach.call(document.querySelectorAll('.req'), function (r) {
+    r.addEventListener('click', function () { r.classList.add('show-tip'); setTimeout(function () { r.classList.remove('show-tip'); }, 1200); });
+  });
+
+  /* ================= Video player ================= */
+  var ICONS = {
+    big: '<svg viewBox="0 0 125 80" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" transform="translate(44 22)" d="M12.138 2.173C10.812 1.254 9 2.203 9 3.817v28.366c0 1.613 1.812 2.563 3.138 1.644l20.487-14.183a2 2 0 0 0 0-3.288L12.138 2.173Z"/></svg>',
+    play: '<svg viewBox="0 0 40 34" aria-hidden="true"><path fill="currentColor" d="M24.888 16.1913C25.4371 16.5906 25.4371 17.4094 24.888 17.8087L16.5882 23.845C15.9272 24.3257 15 23.8535 15 23.0362V10.9638C15 10.1465 15.9272 9.67433 16.5882 10.155L24.888 16.1913Z"/></svg>',
+    pause: '<svg viewBox="0 0 40 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M16.5 11C15.67 11 15 11.67 15 12.5V22.5C15 23.33 15.67 24 16.5 24H17.5C18.33 24 19 23.33 19 22.5V12.5C19 11.67 18.33 11 17.5 11H16.5ZM23.5 11C22.67 11 22 11.67 22 12.5V22.5C22 23.33 22.67 24 23.5 24H24.5C25.33 24 26 23.33 26 22.5V12.5C26 11.67 25.33 11 24.5 11H23.5Z"/></svg>',
+    vol: '<svg viewBox="0 0 40 34" aria-hidden="true"><g transform="translate(1.25 0)"><path fill="currentColor" d="M15.8 14C15.3 14.5 14.4 14.8 13.8 14.8H12.2C11.5 14.8 11 15.3 11 16V17.6C11 18.3 11.5 18.8 12.2 18.8H13.8C14.5 18.8 15.4 19.2 15.8 19.6L18.2 21.4C18.53 21.65 19 21.41 19 21V12.15C19 11.72 18.48 11.49 18.16 11.79L15.8 14Z"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path class="wave" d="M22 11.5C22 11.5 23.1 14 23.1 16.5C23.1 19 22 21.5 22 21.5"/><path class="wave" d="M26 9C26 9 27.7 12.8 27.7 16.5C27.7 20.2 26 24 26 24"/><g class="x"><path d="M22 14L27 19"/><path d="M27 14L22 19"/></g></g></g></svg>',
+    gear: '<svg viewBox="0 0 40 34" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M26.4 15.4H28.3C28.7 15.4 29 15.7 29 16.1V16.7C29 17.1 28.7 17.4 28.3 17.4H26.4C26 17.4 25.6 17.7 25.5 18.1L25.1 19.2C25 19.5 25 20 25.3 20.3L26.6 21.6C26.9 21.9 26.9 22.3 26.6 22.6L26.2 23C25.9 23.3 25.5 23.3 25.2 23L23.9 21.7C23.6 21.5 23.1 21.4 22.8 21.6L21.7 22.1C21.3 22.2 21 22.6 21 23V24.7C21 25.1 20.7 25.4 20.3 25.4H19.7C19.3 25.4 19 25.1 19 24.7V23C19 22.6 18.7 22.2 18.3 22.1L17.1 21.6C16.8 21.5 16.3 21.5 16 21.8L14.8 23C14.5 23.3 14.1 23.3 13.8 23L13.4 22.6C13.1 22.3 13.1 21.9 13.4 21.6L14.6 20.4C14.8 20.1 14.9 19.6 14.7 19.3L14.2 18.1C14.1 17.7 13.7 17.4 13.3 17.4H11.7C11.3 17.4 11 17.1 11 16.7V16.1C11 15.7 11.3 15.4 11.7 15.4H13.3C13.7 15.4 14.1 15.1 14.2 14.7L14.7 13.5C14.9 13.2 14.9 12.7 14.6 12.4L13.4 11.2C13.1 10.9 13.1 10.5 13.4 10.2L13.8 9.8C14.1 9.5 14.5 9.5 14.8 9.8L16 11C16.3 11.3 16.8 11.4 17.1 11.2L18.3 10.7C18.7 10.6 19 10.2 19 9.8V8.1C19 7.7 19.3 7.4 19.7 7.4H20.3C20.7 7.4 21 7.7 21 8.1V9.8C21 10.2 21.3 10.6 21.7 10.7L22.8 11.2C23.1 11.4 23.6 11.4 23.9 11.1L25.2 9.8C25.5 9.5 25.9 9.5 26.2 9.8L26.6 10.2C26.9 10.5 26.9 10.9 26.6 11.2L25.3 12.5C25 12.8 24.9 13.3 25.1 13.6L25.5 14.7C25.6 15.1 26 15.4 26.4 15.4ZM19.9 20.4C22 20.4 23.8 18.7 23.8 16.5C23.8 14.3 22.1 12.6 19.9 12.6C17.7 12.6 16 14.4 16 16.5C16 18.6 17.7 20.4 19.9 20.4Z"/></svg>',
+    fs: '<svg viewBox="0 0 40 34" aria-hidden="true" fill="none"><rect x="14" y="13" width="12" height="8" rx="1.5" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V11C10 9.9 10.9 9 12 9H14"/><path d="M30 13V11C30 9.9 29.1 9 28 9H26"/><path d="M30 21V23C30 24.1 29.1 25 28 25H26"/><path d="M10 21V23C10 24.1 10.9 25 12 25H14"/></g></svg>'
+  };
+  var players = [];
+  var objectUrls = {};
+
+  function mediaCacheGet(url) {
+    if (!('caches' in window)) return Promise.resolve(null);
+    return caches.open(MEDIA_CACHE).then(function (c) { return c.match(url); }).catch(function () { return null; });
+  }
+  function mediaCachePut(url) {
+    if (!('caches' in window)) return Promise.resolve(false);
+    return fetch(url, { cache: 'reload' }).then(function (res) {
+      if (!res.ok || res.status !== 200) return false;
+      return caches.open(MEDIA_CACHE).then(function (c) { return c.put(url, res).then(function () { return true; }); });
+    }).catch(function () { return false; });
+  }
+  var cachingVideos = null;
+  function cacheVideos(force) {
+    if (cachingVideos) return cachingVideos;
+    cachingVideos = VIDEOS.reduce(function (p, url) {
+      return p.then(function () {
+        return mediaCacheGet(url).then(function (hit) { if (!hit || force) return mediaCachePut(url); });
+      });
+    }, Promise.resolve()).then(function () { cachingVideos = null; renderStaff(); }, function () { cachingVideos = null; renderStaff(); });
+    return cachingVideos;
+  }
+
+  function makePlayer(root) {
+    var src = root.getAttribute('data-src'), poster = root.getAttribute('data-poster'), title = root.getAttribute('data-title');
+    root.innerHTML =
+      '<video playsinline webkit-playsinline preload="auto" poster="' + poster + '" disableremoteplayback></video>' +
+      '<div class="surface" aria-hidden="true"></div>' +
+      '<button type="button" class="bpb" aria-label="Play Video: ' + esc(title) + '">' + ICONS.big + '</button>' +
+      '<div class="menu" role="menu"><div class="mh">Speed</div>' +
+        [0.5, 0.75, 1, 1.25, 1.5, 2].map(function (s) { return '<button type="button" data-speed="' + s + '"' + (s === 1 ? ' class="on"' : '') + '>' + (s === 1 ? 'Normal' : s + 'x') + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="bar" role="group" aria-label="Video controls: ' + esc(title) + '">' +
+        '<button type="button" class="b-play" aria-label="Play Video">' + ICONS.play + '</button>' +
+        '<div class="time">0:00</div>' +
+        '<div class="seek" role="slider" aria-label="Seek" tabindex="0"><div class="track"><div class="fill"></div></div><div class="knob"></div></div>' +
+        '<button type="button" class="b-vol" aria-label="Mute">' + ICONS.vol + '</button>' +
+        '<button type="button" class="b-set" aria-label="Show settings menu">' + ICONS.gear + '</button>' +
+        '<button type="button" class="b-fs" aria-label="Fullscreen">' + ICONS.fs + '</button>' +
+      '</div>';
+    var v = root.querySelector('video'), bpb = root.querySelector('.bpb'), bplay = root.querySelector('.b-play');
+    var time = root.querySelector('.time'), seek = root.querySelector('.seek'), fill = root.querySelector('.fill'), knob = root.querySelector('.knob');
+    var menu = root.querySelector('.menu'), hideTimer = null, started = false;
+
+    // Source: from the device's storage when available (smooth, no network), else stream once and store.
+    mediaCacheGet(src).then(function (hit) {
+      if (hit) {
+        return hit.blob().then(function (b) {
+          if (objectUrls[src]) URL.revokeObjectURL(objectUrls[src]);
+          objectUrls[src] = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' }));
+          v.src = objectUrls[src];
+          root.setAttribute('data-from', 'device');
+        });
+      }
+      v.src = src;
+      root.setAttribute('data-from', 'network');
+    }).catch(function () { v.src = src; });
+
+    function paint() {
+      var d = v.duration || 0, t = v.currentTime || 0, p = d ? t / d : 0;
+      fill.style.width = (p * 100) + '%';
+      knob.style.left = (p * 100) + '%';
+      time.textContent = fmtTime(started && !v.ended ? t : Math.round(d));   // Wistia rounds the duration (10.7 s shows 0:11)
+      seek.setAttribute('aria-valuenow', Math.round(p * 100));
+    }
+    function showBar() {
+      root.classList.remove('hide-bar');
+      clearTimeout(hideTimer);
+      if (!v.paused) hideTimer = setTimeout(function () { if (!v.paused && !menu.classList.contains('open')) root.classList.add('hide-bar'); }, 2500);
+    }
+    function toggle() { if (v.paused || v.ended) { started = true; v.play().catch(function () {}); } else v.pause(); }
+
+    bpb.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+    bplay.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+    root.querySelector('.surface').addEventListener('click', function () {
+      if (menu.classList.contains('open')) { menu.classList.remove('open'); return; }
+      if (root.classList.contains('hide-bar')) { showBar(); return; }
+      toggle();
+    });
+    root.addEventListener('pointermove', showBar);
+    v.addEventListener('play', function () { started = true; root.classList.add('playing'); bplay.innerHTML = ICONS.pause; bplay.setAttribute('aria-label', 'Pause'); showBar(); });
+    v.addEventListener('pause', function () { root.classList.remove('playing'); bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video'); showBar(); });
+    v.addEventListener('ended', function () { started = false; paint(); });
+    v.addEventListener('timeupdate', paint);
+    v.addEventListener('loadedmetadata', paint);
+    v.addEventListener('durationchange', paint);
+
+    // Seeking (mouse and touch)
+    var dragging = false;
+    function seekTo(clientX) {
+      var r = seek.getBoundingClientRect(), p = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+      if (v.duration) { v.currentTime = p * v.duration; started = true; paint(); }
+    }
+    seek.addEventListener('pointerdown', function (e) { e.stopPropagation(); dragging = true; try { seek.setPointerCapture(e.pointerId); } catch (x) {} seekTo(e.clientX); showBar(); });
+    seek.addEventListener('pointermove', function (e) { if (dragging) seekTo(e.clientX); });
+    seek.addEventListener('pointerup', function () { dragging = false; });
+    seek.addEventListener('pointercancel', function () { dragging = false; });
+    seek.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { v.currentTime = Math.min(v.duration || 0, v.currentTime + 2); started = true; paint(); }
+      if (e.key === 'ArrowLeft') { v.currentTime = Math.max(0, v.currentTime - 2); paint(); }
+    });
+
+    root.querySelector('.b-vol').addEventListener('click', function (e) {
+      e.stopPropagation(); v.muted = !v.muted; root.classList.toggle('muted', v.muted);
+      this.setAttribute('aria-label', v.muted ? 'Unmute' : 'Mute');
+    });
+    root.querySelector('.b-set').addEventListener('click', function (e) { e.stopPropagation(); menu.classList.toggle('open'); showBar(); });
+    Array.prototype.forEach.call(menu.querySelectorAll('button'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        v.playbackRate = parseFloat(b.getAttribute('data-speed'));
+        Array.prototype.forEach.call(menu.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+        menu.classList.remove('open'); showBar();
+      });
+    });
+    root.querySelector('.b-fs').addEventListener('click', function (e) {
+      e.stopPropagation();
+      var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      if (root.requestFullscreen) root.requestFullscreen().catch(function () { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+      else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    });
+
+    var api = {
+      video: v,
+      reset: function () { try { v.pause(); if (v.readyState) v.currentTime = 0; } catch (e) {} started = false; menu.classList.remove('open'); root.classList.remove('hide-bar'); paint(); },
+      pause: function () { try { v.pause(); } catch (e) {} }
+    };
+    paint();
+    return api;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.player'), function (el) { players.push(makePlayer(el)); });
+  function pauseAllPlayers(rewind) { players.forEach(function (p) { rewind ? p.reset() : p.pause(); }); }
+  function anyPlaying() { return players.some(function (p) { return !p.video.paused && !p.video.ended; }); }
+
+  /* ================= Offline: service worker + video storage ================= */
+  var swReady = false;
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      swReady = true; renderStaff();
+      if (reg.update) setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+    }).catch(function () { renderStaff(); });
+  }
+  // Store the videos on the device (only downloads what is missing).
+  window.addEventListener('load', function () { setTimeout(function () { cacheVideos(false); }, 1500); flush(); });
+
+  /* ================= Staff panel (5 quick taps on the logo) ================= */
+  var staffOpen = false, taps = [];
+  $('logo').addEventListener('click', function () {
+    var now = Date.now(); taps = taps.filter(function (t) { return now - t < 3000; }); taps.push(now);
+    if (taps.length >= 5) { taps = []; openStaff(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key && e.key.toLowerCase() === 's' && e.ctrlKey && e.shiftKey) { e.preventDefault(); staffOpen ? closeStaff() : openStaff(); } });
+  function openStaff() { staffOpen = true; $('staff').classList.add('open'); $('stMsg').textContent = ''; renderStaff(); }
+  function closeStaff() { staffOpen = false; $('staff').classList.remove('open'); }
+  $('stClose').addEventListener('click', closeStaff);
+  $('staff').addEventListener('click', function (e) { if (e.target === $('staff')) closeStaff(); });
+  $('stSync').addEventListener('click', function () {
+    $('stMsg').textContent = 'Sending…';
+    flush(true).then(function () {
+      var w = loadAll().filter(function (r) { return r.status === 'pending' || r.status === 'failed'; }).length;
+      $('stMsg').textContent = w ? w + ' still waiting (no connection to Tally yet).' : 'Everything is in Tally.';
+      renderStaff();
+    });
+  });
+  $('stCache').addEventListener('click', function () {
+    $('stMsg').textContent = 'Downloading videos…';
+    cacheVideos(true).then(function () { $('stMsg').textContent = 'Videos stored. Reload to play them from the device.'; });
+  });
+  $('stClear').addEventListener('click', function () {
+    var list = loadAll(), sent = list.filter(function (r) { return r.status === 'sent'; }).length;
+    if (!sent) { $('stMsg').textContent = 'Nothing to remove: no entries have been sent yet.'; return; }
+    if (!confirm('Remove ' + sent + ' entries that are already in Tally from this device? Entries still waiting stay.')) return;
+    saveAll(list.filter(function (r) { return r.status !== 'sent'; }));
+    $('stMsg').textContent = sent + ' sent entries removed from this device.';
+    renderStaff();
+  });
+  $('stExport').addEventListener('click', exportCsv);
+
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function exportCsv() {
+    var list = loadAll();
+    var rows = [['Submitted at', 'First name', 'Last name', 'Business email', 'Guess', 'Off by (answer ' + CONFIG.correctAnswer + ')', 'Sent to Tally', 'Tally submission ID', 'Error', 'Local ID']];
+    list.forEach(function (r) {
+      var g = parseInt(r.count, 10);
+      rows.push([new Date(r.createdAt).toLocaleString(), r.firstName, r.lastName, r.email, r.count,
+        isNaN(g) ? '' : Math.abs(g - CONFIG.correctAnswer),
+        r.status === 'sent' ? 'yes' : r.status === 'failed' ? 'failed' : r.status === 'local' ? 'off' : 'waiting',
+        r.submissionId || '', r.error || '', r.id]);
+    });
+    var csv = '﻿' + rows.map(function (row) { return row.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+    var name = 'foreign-object-game-' + new Date().toISOString().slice(0, 10) + '.csv';
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var file = null; try { file = new File([blob], name, { type: 'text/csv' }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: name }).catch(function () {});
+      return;
+    }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+
+  function renderStaff() {
+    if (!staffOpen) return;
+    var list = loadAll();
+    var sent = list.filter(function (r) { return r.status === 'sent'; }).length;
+    var wait = list.filter(function (r) { return r.status === 'pending'; }).length;
+    var failed = list.filter(function (r) { return r.status === 'failed'; }).length;
+    $('stTotal').textContent = list.length; $('stSent').textContent = sent; $('stWait').textContent = wait + failed;
+    Promise.all(VIDEOS.map(mediaCacheGet)).then(function (hits) {
+      var stored = hits.filter(Boolean).length;
+      var fromDevice = document.querySelectorAll('.player[data-from="device"]').length;
+      var lines = [];
+      lines.push('Internet: ' + (navigator.onLine ? '<span class="ok">online</span>' : '<span class="bad">offline</span>') + (CONFIG.sendToTally ? ' · registrations go to Tally form ' + CONFIG.tallyFormId : ' · <span class="bad">sending to Tally is off</span>'));
+      lines.push('Videos on this device: ' + (stored === VIDEOS.length ? '<span class="ok">both stored</span>' : '<span class="bad">' + stored + ' of ' + VIDEOS.length + ' stored</span>' + (cachingVideos ? ' (downloading…)' : '')) + ' · playing from ' + (fromDevice === VIDEOS.length ? 'the device' : 'the network'));
+      lines.push('Works without internet: ' + (swReady && stored === VIDEOS.length ? '<span class="ok">yes</span>' : '<span class="bad">not yet</span>' + (/^https?:$/.test(location.protocol) ? '' : ' (open it from the web address, not as a file)')));
+      if (failed) lines.push('<span class="bad">' + failed + ' entr' + (failed === 1 ? 'y' : 'ies') + ' refused by Tally</span>: check the form was not changed; they stay here and in the CSV.');
+      $('stStatus').innerHTML = lines.join('<br>');
+    });
+    var rows = list.slice(-50).reverse().map(function (r) {
+      var cls = r.status === 'sent' ? 'sent' : r.status === 'failed' ? 'failed' : 'pending';
+      var label = r.status === 'sent' ? 'sent' : r.status === 'failed' ? 'refused' : r.status === 'local' ? 'local only' : 'waiting';
+      return '<tr><td>' + esc(new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + '</td><td>' + esc(r.firstName + ' ' + r.lastName) +
+        '</td><td>' + esc(r.email) + '</td><td>' + esc(r.count) + '</td><td><span class="pill ' + cls + '" title="' + esc(r.error || '') + '">' + label + '</span></td></tr>';
+    }).join('');
+    $('stRows').innerHTML = rows || '<tr><td colspan="5" style="opacity:.6">No registrations yet.</td></tr>';
+    $('stNote').textContent = 'Every registration is saved on this device first, then sent to Tally. Without internet it waits and is retried every ' + CONFIG.retryEverySeconds + ' s. Version ' + APP_VERSION + '.';
+  }
+
+  updateProgress();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "How many foreign objects can you spot?",
+  "short_name": "Spot it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/logo.png", "sizes": "256x256", "type": "image/png" }
+  ]
+}
