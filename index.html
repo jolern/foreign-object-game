@@ -86,6 +86,8 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 .vbox{position:relative;width:0;height:0}
 .vbox>.player{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:auto;-webkit-user-select:none;user-select:none}
 .watch-foot{flex:0 0 auto;display:flex;justify-content:center;padding-top:22px}
+.btn.btn-lg{height:64px;font-size:24px;border-radius:12px;padding:0 1.1em;gap:.45em}
+.btn.btn-lg .part{gap:.45em}
 
 /* Page 2: back arrow (as on Tally's multi-page forms) */
 .back-row{height:36px;margin-bottom:4px;display:flex;align-items:center}
@@ -136,8 +138,8 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- Video player (styled like the Wistia player used on Tally) ---------- */
-.player{background:#000;border-radius:12px;overflow:hidden;isolation:isolate;-webkit-mask-image:-webkit-radial-gradient(white,black)}
-.player video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.player{background:#000;border-radius:12px;overflow:hidden}
+.player video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000;display:block;border-radius:12px}
 .player .surface{position:absolute;inset:0;z-index:1;cursor:pointer}
 .player .bpb{position:absolute;z-index:3;left:50%;top:50%;width:125px;height:80px;margin:-40px 0 0 -62.5px;border-radius:9px;background:rgb(18,44,31);cursor:pointer;transition:opacity .2s,background-color .15s;display:flex;align-items:center;justify-content:center}
 @media (hover:hover){.player .bpb:hover{background:rgba(18,44,31,.85)}}
@@ -206,15 +208,15 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     <div class="videos" id="videos">
       <div class="vcol">
         <div class="text"><span style="font-weight: bold;">Video </span></div>
-        <div class="vbox" data-aspect="1.777778"><div class="player" data-src="assets/video-1.mp4" data-poster="assets/poster-1.jpg" data-title="FM Detection High render"></div></div>
+        <div class="vbox" data-aspect="1.777778"><div class="player" data-src="assets/video-1.mp4" data-poster="assets/poster-1.jpg" data-duration="14.48" data-title="FM Detection High render"></div></div>
       </div>
       <div class="vcol">
         <div class="text"><span style="font-weight: bold;">Video 2</span></div>
-        <div class="vbox" data-aspect="1.195517"><div class="player" data-src="assets/video-2.mp4" data-poster="assets/poster-2.jpg" data-title="FM Detection 2"></div></div>
+        <div class="vbox" data-aspect="1.195517"><div class="player" data-src="assets/video-2.mp4" data-poster="assets/poster-2.jpg" data-duration="10.72" data-title="FM Detection 2"></div></div>
       </div>
     </div>
     <div class="watch-foot" id="watchFoot">
-      <button type="button" class="btn" id="toGuess"><span class="part label">Guess here</span><i class="part" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></i></button>
+      <button type="button" class="btn btn-lg" id="toGuess"><span class="part label">Guess here</span><i class="part" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></i></button>
     </div>
     </div>
   </section>
@@ -312,7 +314,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
     }
   };
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
   var STORE_KEY = 'fo-game:registrations';
   var MEDIA_CACHE = 'fo-game-media-v1';
   var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
@@ -610,22 +612,35 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     var time = root.querySelector('.time'), seek = root.querySelector('.seek'), fill = root.querySelector('.fill'), knob = root.querySelector('.knob');
     var menu = root.querySelector('.menu'), hideTimer = null, started = false;
 
-    // Source: from the device's storage when available (smooth, no network), else stream once and store.
-    mediaCacheGet(src).then(function (hit) {
-      if (hit) {
-        return hit.blob().then(function (b) {
-          if (objectUrls[src]) URL.revokeObjectURL(objectUrls[src]);
-          objectUrls[src] = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' }));
-          v.src = objectUrls[src];
-          root.setAttribute('data-from', 'device');
-        });
-      }
-      v.src = src;
-      root.setAttribute('data-from', 'network');
-    }).catch(function () { v.src = src; });
+    // Source: the file's own address, set at once (no gap where a tap finds an empty player). The service worker
+    // answers it from the device's storage in byte ranges, as Safari requires; on the very first visit it streams
+    // from the internet while a copy is stored. If a device still fails, fall back to an in-memory copy (blob)
+    // from storage, then to one more try of the address.
+    var step = 0;
+    root.setAttribute('data-mode', 'file');
+    v.src = src;
+    function retryAddress() {
+      setTimeout(function () { v.src = src + '?retry=' + Date.now(); v.load(); root.setAttribute('data-mode', 'file-retry'); }, 1200);
+    }
+    v.addEventListener('error', function () {
+      root.setAttribute('data-last-error', (v.error ? v.error.code + ' ' + (v.error.message || '') : 'play refused') + ' @ ' + root.getAttribute('data-mode'));
+      if (step === 0) {
+        step = 1;
+        mediaCacheGet(src).then(function (hit) {
+          if (!hit) throw new Error('not stored');
+          return hit.blob().then(function (b) {
+            if (objectUrls[src]) URL.revokeObjectURL(objectUrls[src]);
+            objectUrls[src] = URL.createObjectURL(b.type === 'video/mp4' ? b : new Blob([b], { type: 'video/mp4' }));
+            v.src = objectUrls[src]; v.load();
+            root.setAttribute('data-mode', 'blob');
+          });
+        }).catch(retryAddress);
+      } else if (step === 1) { step = 2; retryAddress(); }
+    });
 
+    var knownDuration = parseFloat(root.getAttribute('data-duration')) || 0;   // iOS only loads the file on the first tap
     function paint() {
-      var d = v.duration || 0, t = v.currentTime || 0, p = d ? t / d : 0;
+      var d = (isFinite(v.duration) && v.duration) || knownDuration, t = v.currentTime || 0, p = d ? t / d : 0;
       fill.style.width = (p * 100) + '%';
       knob.style.left = (p * 100) + '%';
       time.textContent = fmtTime(started && !v.ended ? t : Math.round(d));   // Wistia rounds the duration (10.7 s shows 0:11)
@@ -636,7 +651,16 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       clearTimeout(hideTimer);
       if (!v.paused) hideTimer = setTimeout(function () { if (!v.paused && !menu.classList.contains('open')) root.classList.add('hide-bar'); }, 2500);
     }
-    function toggle() { if (v.paused || v.ended) { started = true; v.play().catch(function () {}); } else v.pause(); }
+    function toggle() {
+      if (!(v.paused || v.ended)) { v.pause(); return; }
+      started = true;
+      var p = v.play();
+      if (p && p.catch) p.catch(function (err) {
+        started = false; root.classList.remove('playing'); paint();
+        // No playable source: switch to the next source; the visitor's next tap plays it.
+        if (err && err.name === 'NotSupportedError') v.dispatchEvent(new Event('error'));
+      });
+    }
 
     bpb.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
     bplay.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
@@ -758,7 +782,8 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   // Browsers only allow full screen from a touch or click, so re-enter on the next one if it was left.
   document.addEventListener('click', function (e) {
     if (!keepFullscreen || fsElement() || !fsSupported()) return;
-    if (e.target && e.target.closest && e.target.closest('#stFs')) return;
+    // Not on a video (Play must keep the tap for itself on iPad), a text field (keyboard) or the staff panel.
+    if (e.target && e.target.closest && e.target.closest('#stFs, .staff, .player, input')) return;
     enterFullscreen();
   }, true);
   function updateFsBtn() { $('fsBtn').hidden = !fsSupported() || !!fsElement(); }
@@ -887,10 +912,12 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     $('stFsLabel').textContent = (keepFullscreen || fsOn) ? 'Exit full screen' : 'Full screen';
     Promise.all(VIDEOS.map(mediaCacheGet)).then(function (hits) {
       var stored = hits.filter(Boolean).length;
-      var fromDevice = document.querySelectorAll('.player[data-from="device"]').length;
+      var fromDevice = !!(navigator.serviceWorker && navigator.serviceWorker.controller) && stored === VIDEOS.length;
+      var videoErrors = Array.prototype.map.call(document.querySelectorAll('.player[data-last-error]'), function (p) { return p.getAttribute('data-title') + ': ' + p.getAttribute('data-last-error'); });
       var lines = [];
       lines.push('Internet: ' + (navigator.onLine ? '<span class="ok">online</span>' : '<span class="bad">offline</span>') + (CONFIG.sendToTally ? ' · registrations go to Tally form ' + CONFIG.tallyFormId : ' · <span class="bad">sending to Tally is off</span>'));
-      lines.push('Videos on this device: ' + (stored === VIDEOS.length ? '<span class="ok">both stored</span>' : '<span class="bad">' + stored + ' of ' + VIDEOS.length + ' stored</span>' + (cachingVideos ? ' (downloading…)' : '')) + ' · playing from ' + (fromDevice === VIDEOS.length ? 'the device' : 'the network'));
+      lines.push('Videos on this device: ' + (stored === VIDEOS.length ? '<span class="ok">both stored</span>' : '<span class="bad">' + stored + ' of ' + VIDEOS.length + ' stored</span>' + (cachingVideos ? ' (downloading…)' : '')) + ' · playing from ' + (fromDevice ? 'the device' : 'the internet'));
+      if (videoErrors.length) lines.push('<span class="bad">Video problem</span> (switched to a backup source): ' + esc(videoErrors.join(' · ')));
       lines.push('Works without internet: ' + (swReady && stored === VIDEOS.length ? '<span class="ok">yes</span>' : '<span class="bad">not yet</span>' + (/^https?:$/.test(location.protocol) ? '' : ' (open it from the web address, not as a file)')));
       lines.push('Full screen: ' + (fsOn ? '<span class="ok">on</span>' : keepFullscreen ? 'on, comes back at the next touch' : fsSupported() ? 'off' : 'not available here') +
         ' · ' + (isHomeScreenApp() ? 'running as Home Screen app' : 'running in the browser'));
