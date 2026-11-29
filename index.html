@@ -2,12 +2,13 @@
 <html lang="en" translate="yes">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
 <title>How many foreign objects can you spot?</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- Home Screen app: the page runs up to the top edge, no separate status bar strip (its white icons vanish on the white page) -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Spot it">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
@@ -26,18 +27,22 @@
   --text:#122D1F; --accent:#1A786B; --btn-bg:#122D1F; --btn-text:#D6FFF6; --bg:#ffffff; --error:#B20110;
   --focus-ring:rgba(78,151,141,.36);
   --font-family:'Inter',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  --safe-top:env(safe-area-inset-top,0px);   /* status bar height in the Home Screen app; 0 in a browser */
 }
 html{line-height:1.15;-webkit-text-size-adjust:100%;text-size-adjust:100%;box-sizing:border-box;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;color:var(--text);font-size:16px;background:var(--bg)}
 *,::before,::after{box-sizing:inherit;padding:0;margin:0}
 html,body{height:100%;width:100%}
 body{margin:0;font-family:"Space Grotesk",sans-serif;font-size:16px;background:var(--bg);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html:fullscreen{background:var(--bg);overflow-y:auto}
+html:-webkit-full-screen{background:var(--bg);overflow-y:auto}
+html:fullscreen::backdrop{background:var(--bg)}
 button,input{font-family:inherit;font-size:100%;line-height:1.15;margin:0;overflow:visible}
 button{text-transform:none;border-style:none;padding:0;-webkit-appearance:none;appearance:none}
 input{-webkit-appearance:none;appearance:none}
 
 /* ---------- Layout ---------- */
-.main{display:flex;flex-direction:column;width:100%;height:auto;min-height:100vh;min-height:100dvh;position:relative}
-.progress{position:absolute;top:0;left:0;padding:10px 0;display:flex;align-items:center;z-index:999;width:100%}
+.main{display:flex;flex-direction:column;width:100%;height:auto;min-height:100vh;min-height:100dvh;position:relative;padding-top:var(--safe-top)}
+.progress{position:absolute;top:var(--safe-top);left:0;padding:10px 0;display:flex;align-items:center;z-index:999;width:100%}
 .progress-item{position:relative;margin:0 5px;height:4px;background-color:rgba(18,45,31,.09);width:100%;border-radius:4px;transition:background-color .3s ease-in-out}
 .progress-item::after{content:"";position:absolute;top:0;left:0;height:100%;width:var(--completion,25%);background-color:rgba(18,45,31,.4);transition:width .3s ease-in-out;border-radius:4px}
 .progress-item:first-child{margin-left:10px}
@@ -67,11 +72,32 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 .req .tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);display:inline-block;opacity:0;visibility:hidden;z-index:999;border-radius:4px;padding:4px 8px;transition:opacity .2s ease-out;pointer-events:none;line-height:16px;font-family:var(--font-family);text-transform:none;text-align:center;font-size:13px;font-weight:600;color:#fff;background:#000;white-space:nowrap}
 .req:hover .tip,.req.show-tip .tip{opacity:1;visibility:visible}
 
-/* Embeds (video) */
-.embed-pad{padding:4px 0}
-.embed-inline{display:inline-block;max-width:100%}   /* Tally sets the width to min(700px, column) in script */
-.embed-box{position:relative;max-width:100%;width:700px}
-.embed-box>.player{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:auto;-webkit-user-select:none;user-select:none}
+/* Page 1: videos fill the screen (no scrolling); sizes set in script to fit the free space */
+.main.on-watch .logo-top{display:none}
+.page-watch{width:100%;max-width:1400px;margin:0 auto;padding:34px 25px 18px;height:calc(100vh - var(--safe-top));height:calc(100dvh - var(--safe-top));display:flex;flex-direction:column;overflow:hidden}
+.page-watch[hidden]{display:none}
+.watch-head{flex:0 0 auto;display:flex;align-items:center;gap:20px;padding-right:56px;margin-bottom:12px}
+.watch-head img{width:64px;height:64px;flex:0 0 64px;object-fit:cover;border-radius:50%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.watch-head h1.form-title{padding-bottom:0}
+.stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.videos{flex:0 0 auto;display:flex;justify-content:center;align-items:flex-start;gap:24px}
+.videos.stacked{flex-direction:column;align-items:center;gap:12px}
+.vcol{display:flex;flex-direction:column;min-width:0}
+.vbox{position:relative;width:0;height:0}
+.vbox>.player{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:auto;-webkit-user-select:none;user-select:none}
+.watch-foot{flex:0 0 auto;display:flex;justify-content:center;padding-top:22px}
+
+/* Page 2: back arrow (as on Tally's multi-page forms) */
+.back-row{height:36px;margin-bottom:4px;display:flex;align-items:center}
+.back-btn{width:36px;height:36px;margin-left:-8px;display:inline-flex;align-items:center;justify-content:center;background:none;border-radius:8px;color:var(--text);cursor:pointer}
+.back-btn svg{width:22px;height:22px}
+@media (hover:hover){.back-btn:hover{background:rgba(18,45,31,.06)}}
+
+/* Full-screen button (top right; hidden while in full screen or where the browser cannot do it) */
+.fs-btn{position:fixed;z-index:1001;top:calc(var(--safe-top) + 22px);right:16px;width:40px;height:40px;border-radius:8px;background:#fff;color:var(--text);box-shadow:rgba(0,0,0,.12) 0 1px 1px 0,rgba(25,51,38,.16) 0 0 0 1px,rgba(25,51,38,.08) 0 2px 5px 0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fs-btn[hidden]{display:none}
+.fs-btn svg{width:20px;height:20px}
+@media (hover:hover){.fs-btn:hover{box-shadow:rgba(0,0,0,.12) 0 1px 1px 0,rgba(25,51,38,.16) 0 0 0 1px,rgba(25,51,38,.08) 0 3px 9px 0,rgba(25,51,38,.08) 0 2px 5px 0}}
 
 /* Inputs */
 .input-block{position:relative;margin-bottom:10px}
@@ -168,28 +194,37 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 </style>
 </head>
 <body>
-<main class="main" id="main">
-  <div class="progress" id="progress"><div class="progress-item" id="progressItem"></div></div>
+<main class="main on-watch" id="main">
+  <div class="progress" id="progress"><div class="progress-item" id="prog1"></div><div class="progress-item" id="prog2"></div></div>
 
-  <div class="wrap"><div class="logo"><img id="logo" src="assets/logo.png" alt="" draggable="false"></div></div>
+  <button type="button" class="fs-btn" id="fsBtn" aria-label="Full screen" title="Full screen" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
 
-  <!-- Page 1: the form -->
-  <section class="page" id="pageForm">
+  <!-- Page 1: the two videos, sized to fit one screen (no scrolling) -->
+  <section class="page-watch" id="pageWatch">
+    <div class="watch-head"><img class="js-logo" src="assets/logo.png" alt="" draggable="false"><h1 class="form-title">How many foreign objects can you spot?</h1></div>
+    <div class="stage" id="stage">
+    <div class="videos" id="videos">
+      <div class="vcol">
+        <div class="text"><span style="font-weight: bold;">Video </span></div>
+        <div class="vbox" data-aspect="1.777778"><div class="player" data-src="assets/video-1.mp4" data-poster="assets/poster-1.jpg" data-title="FM Detection High render"></div></div>
+      </div>
+      <div class="vcol">
+        <div class="text"><span style="font-weight: bold;">Video 2</span></div>
+        <div class="vbox" data-aspect="1.195517"><div class="player" data-src="assets/video-2.mp4" data-poster="assets/poster-2.jpg" data-title="FM Detection 2"></div></div>
+      </div>
+    </div>
+    <div class="watch-foot" id="watchFoot">
+      <button type="button" class="btn" id="toGuess"><span class="part label">Guess here</span><i class="part" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></i></button>
+    </div>
+    </div>
+  </section>
+
+  <div class="wrap logo-top"><div class="logo"><img class="js-logo" src="assets/logo.png" alt="" draggable="false"></div></div>
+
+  <!-- Page 2: the guess and the registration -->
+  <section class="page" id="pageForm" hidden>
+    <div class="back-row"><button type="button" class="back-btn" id="backBtn" aria-label="Back to the videos" title="Back to the videos"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button></div>
     <form id="form" novalidate autocomplete="off">
-      <div class="block"><h1 class="form-title">How many foreign objects can you spot?</h1></div>
-
-      <div class="block"><div class="text"><span style="font-weight: bold;">Video </span></div></div>
-
-      <div class="block-embed"><div class="embed-pad"><div class="embed-inline"><div class="embed-box" style="padding-top:58%">
-        <div class="player" data-src="assets/video-1.mp4" data-poster="assets/poster-1.jpg" data-title="FM Detection High render"></div>
-      </div></div></div></div>
-
-      <div class="block"><div class="text"><span style="font-weight: bold;">Video 2</span></div></div>
-
-      <div class="block-embed"><div class="embed-pad"><div class="embed-inline"><div class="embed-box" style="padding-top:114.571%">
-        <div class="player" data-src="assets/video-2.mp4" data-poster="assets/poster-2.jpg" data-title="FM Detection 2"></div>
-      </div></div></div></div>
-
       <div class="block"><div><div class="title-content"><h3 id="label_count">How many foreign objects can you spot?</h3><div class="req" aria-hidden="true"><span>*</span><div class="tip">Required</div></div></div></div></div>
       <div class="block"><div class="input-block" data-field="count"><div class="input-wrap"><input class="input" id="count" name="count" type="text" inputmode="numeric" value="0" required aria-labelledby="label_count" aria-required="true" autocomplete="off" autocorrect="off" spellcheck="false"></div></div></div>
 
@@ -242,7 +277,8 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     <div class="status" id="stStatus"></div>
     <div class="msg" id="stMsg"></div>
     <div class="row">
-      <button class="btn" id="stSync" type="button"><span class="part">Send waiting now</span></button>
+      <button class="btn" id="stFs" type="button"><span class="part" id="stFsLabel">Full screen</span></button>
+      <button class="btn ghost" id="stSync" type="button"><span class="part">Send waiting now</span></button>
       <button class="btn ghost" id="stExport" type="button"><span class="part">Export CSV</span></button>
       <button class="btn ghost" id="stCache" type="button"><span class="part">Download videos again</span></button>
       <button class="btn ghost" id="stClose" type="button"><span class="part">Close</span></button>
@@ -276,7 +312,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
     }
   };
-  var APP_VERSION = '1.0.0';
+  var APP_VERSION = '1.1.0';
   var STORE_KEY = 'fo-game:registrations';
   var MEDIA_CACHE = 'fo-game-media-v1';
   var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
@@ -396,9 +432,12 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       input.setAttribute('aria-invalid', 'false'); input.removeAttribute('aria-describedby');
     }
   }
+  var currentPage = 'watch';
   function updateProgress() {
+    // One segment per page, as Tally does: earlier pages full, current page = share of answered questions.
     var answered = order.filter(function (n) { return inputs[n].value.trim() !== ''; }).length;
-    $('progressItem').style.setProperty('--completion', (answered / order.length * 100) + '%');
+    $('prog1').style.setProperty('--completion', currentPage === 'watch' ? '0%' : '100%');
+    $('prog2').style.setProperty('--completion', currentPage === 'guess' ? (answered / order.length * 100) + '%' : '0%');
   }
   order.forEach(function (n) {
     inputs[n].addEventListener('input', function () {
@@ -437,13 +476,24 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 
   /* ================= Pages and kiosk reset ================= */
   var thanksTimer = null;
+  function showPage(p) {
+    currentPage = p;
+    $('pageWatch').hidden = p !== 'watch';
+    $('pageForm').hidden = p !== 'guess';
+    $('pageThanks').hidden = p !== 'thanks';
+    $('main').classList.toggle('on-watch', p === 'watch');
+    $('progress').style.display = p === 'thanks' ? 'none' : '';   // Tally hides it on the thank-you page
+    updateProgress();
+    window.scrollTo(0, 0);
+    if (p === 'watch') requestAnimationFrame(layoutVideos);
+    if (p === 'guess') requestAnimationFrame(placeRequired);
+  }
+  $('toGuess').addEventListener('click', function () { pauseAllPlayers(false); showPage('guess'); });
+  $('backBtn').addEventListener('click', function () { showPage('watch'); });
   function showThanks() {
     pauseAllPlayers(true);
-    $('pageForm').hidden = true;
-    $('pageThanks').hidden = false;
-    $('progress').style.display = 'none';
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
-    window.scrollTo(0, 0);
+    showPage('thanks');
     scheduleThanksReset();
   }
   function scheduleThanksReset() {
@@ -460,20 +510,16 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     inputs.count.value = '0';
     order.forEach(function (n) { showError(n, null); });
     pauseAllPlayers(true);
-    $('pageThanks').hidden = true;
-    $('pageForm').hidden = false;
-    $('progress').style.display = '';
-    updateProgress();
-    window.scrollTo(0, 0);
-    requestAnimationFrame(placeRequired);
+    showPage('watch');
+    setTimeout(reloadIfIdle, 500);   // a waiting app update loads now, between two visitors
   }
   function formIsDirty() {
-    if (!$('pageForm').hidden) {
-      if (inputs.count.value !== '0') return true;
-      for (var i = 1; i < order.length; i++) if (inputs[order[i]].value) return true;
-      if (window.scrollY > 60) return true;
-    }
-    return false;
+    if (currentPage === 'guess') return true;
+    if (currentPage === 'thanks') return false;               // the thank-you timer handles that page
+    if (inputs.count.value !== '0') return true;
+    for (var i = 1; i < order.length; i++) if (inputs[order[i]].value) return true;
+    if (window.scrollY > 60) return true;
+    return players.some(function (p) { return p.video.currentTime > 0.5; });
   }
   var lastActivity = Date.now();
   ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(function (ev) {
@@ -602,7 +648,16 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     root.addEventListener('pointermove', showBar);
     v.addEventListener('play', function () { started = true; root.classList.add('playing'); bplay.innerHTML = ICONS.pause; bplay.setAttribute('aria-label', 'Pause'); showBar(); });
     v.addEventListener('pause', function () { root.classList.remove('playing'); bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video'); showBar(); });
-    v.addEventListener('ended', function () { started = false; paint(); });
+    // At the end: straight back to the first frame, paused, play button shown (no automatic restart).
+    v.addEventListener('ended', function () {
+      started = false;
+      try { v.pause(); v.currentTime = 0; } catch (e) {}
+      root.classList.remove('playing', 'hide-bar');
+      bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video');
+      var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl === root) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      paint();
+    });
     v.addEventListener('timeupdate', paint);
     v.addEventListener('loadedmetadata', paint);
     v.addEventListener('durationchange', paint);
@@ -638,7 +693,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     root.querySelector('.b-fs').addEventListener('click', function (e) {
       e.stopPropagation();
       var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      if (fsEl) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      if (fsEl === root) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
       if (root.requestFullscreen) root.requestFullscreen().catch(function () { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
       else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
@@ -657,21 +712,100 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   function anyPlaying() { return players.some(function (p) { return !p.video.paused && !p.video.ended; }); }
 
   /* ================= Offline: service worker + video storage ================= */
-  var swReady = false;
+  var swReady = false, reloadPending = false;
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    var hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then(function (reg) {
       swReady = true; renderStaff();
       if (reg.update) setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
     }).catch(function () { renderStaff(); });
+    // A new version was installed: reload into it as soon as no visitor is busy.
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) return;
+      reloadPending = true;
+      reloadIfIdle();
+    });
   }
+  function reloadIfIdle() {
+    if (!reloadPending) return;
+    if (staffOpen || currentPage !== 'watch' || formIsDirty() || anyPlaying()) return;
+    location.reload();
+  }
+  setInterval(reloadIfIdle, 10000);
+
+  /* ================= Full screen (staff panel switch; stays on, re-enters on the next touch) ================= */
+  var FS_KEY = 'fo-game:fullscreen';
+  var keepFullscreen = false;
+  try { keepFullscreen = localStorage.getItem(FS_KEY) === '1'; } catch (e) {}
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() { var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
+  function isHomeScreenApp() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches); }
+  function enterFullscreen() {
+    var d = document.documentElement;
+    try {
+      var p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  function exitFullscreen() {
+    if (!fsElement()) return;
+    try { var p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function setKeepFullscreen(on) {
+    keepFullscreen = on;
+    try { localStorage.setItem(FS_KEY, on ? '1' : '0'); } catch (e) {}
+  }
+  // Browsers only allow full screen from a touch or click, so re-enter on the next one if it was left.
+  document.addEventListener('click', function (e) {
+    if (!keepFullscreen || fsElement() || !fsSupported()) return;
+    if (e.target && e.target.closest && e.target.closest('#stFs')) return;
+    enterFullscreen();
+  }, true);
+  function updateFsBtn() { $('fsBtn').hidden = !fsSupported() || !!fsElement(); }
+  $('fsBtn').addEventListener('click', function () { setKeepFullscreen(true); enterFullscreen(); });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+    document.addEventListener(ev, function () { updateFsBtn(); renderStaff(); setTimeout(layoutVideos, 50); });
+  });
+  updateFsBtn();
+
+  /* ================= Page 1 layout: both videos as large as the screen allows, no scrolling ================= */
+  function layoutVideos() {
+    if (currentPage !== 'watch') return;
+    var area = $('videos'), boxes = area.querySelectorAll('.vbox');
+    var W = $('stage').clientWidth, H = $('stage').clientHeight - $('watchFoot').offsetHeight;
+    if (!W || !H) return;
+    var a1 = parseFloat(boxes[0].getAttribute('data-aspect')), a2 = parseFloat(boxes[1].getAttribute('data-aspect'));
+    var label = area.querySelector('.vcol .text'), L = label ? label.offsetHeight : 35;
+    var GAP_SIDE = 24, GAP_STACK = 12;
+    // Side by side, same height for both.
+    var hSide = Math.max(0, Math.min(H - L, (W - GAP_SIDE) / (a1 + a2)));
+    var sideArea = hSide * hSide * (a1 + a2);
+    // Stacked, same width for both.
+    var wStack = Math.max(0, Math.min(W, (H - 2 * L - GAP_STACK) / (1 / a1 + 1 / a2)));
+    var stackArea = wStack * wStack * (1 / a1 + 1 / a2);
+    var stacked = stackArea > sideArea;
+    area.classList.toggle('stacked', stacked);
+    var sizes = stacked ? [[wStack, wStack / a1], [wStack, wStack / a2]] : [[hSide * a1, hSide], [hSide * a2, hSide]];
+    for (var i = 0; i < 2; i++) {
+      boxes[i].style.width = Math.floor(sizes[i][0]) + 'px';
+      boxes[i].style.height = Math.floor(sizes[i][1]) + 'px';
+    }
+  }
+  if (window.ResizeObserver) new ResizeObserver(function () { layoutVideos(); }).observe($('stage'));
+  window.addEventListener('resize', layoutVideos);
+  window.addEventListener('orientationchange', function () { setTimeout(layoutVideos, 300); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutVideos);
+  layoutVideos();
   // Store the videos on the device (only downloads what is missing).
   window.addEventListener('load', function () { setTimeout(function () { cacheVideos(false); }, 1500); flush(); });
 
   /* ================= Staff panel (5 quick taps on the logo) ================= */
   var staffOpen = false, taps = [];
-  $('logo').addEventListener('click', function () {
-    var now = Date.now(); taps = taps.filter(function (t) { return now - t < 3000; }); taps.push(now);
-    if (taps.length >= 5) { taps = []; openStaff(); }
+  Array.prototype.forEach.call(document.querySelectorAll('.js-logo'), function (logo) {
+    logo.addEventListener('click', function () {
+      var now = Date.now(); taps = taps.filter(function (t) { return now - t < 3000; }); taps.push(now);
+      if (taps.length >= 5) { taps = []; openStaff(); }
+    });
   });
   document.addEventListener('keydown', function (e) { if (e.key && e.key.toLowerCase() === 's' && e.ctrlKey && e.shiftKey) { e.preventDefault(); staffOpen ? closeStaff() : openStaff(); } });
   function openStaff() { staffOpen = true; $('staff').classList.add('open'); $('stMsg').textContent = ''; renderStaff(); }
@@ -699,6 +833,20 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     renderStaff();
   });
   $('stExport').addEventListener('click', exportCsv);
+  $('stFs').addEventListener('click', function () {
+    if (keepFullscreen || fsElement()) {
+      setKeepFullscreen(false); exitFullscreen();
+      $('stMsg').textContent = 'Full screen is off.';
+    } else if (fsSupported()) {
+      setKeepFullscreen(true); enterFullscreen();
+      $('stMsg').textContent = 'Full screen is on and stays on: if the device leaves it, the next touch brings it back.';
+    } else {
+      $('stMsg').textContent = isHomeScreenApp()
+        ? 'This device cannot hide the status bar for web apps; the page already runs edge to edge.'
+        : 'This browser cannot go full screen from a page. On the iPad: Share → Add to Home Screen, then open the icon.';
+    }
+    setTimeout(renderStaff, 300);
+  });
 
   function csvCell(v) {
     var s = String(v == null ? '' : v);
@@ -735,6 +883,8 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     var wait = list.filter(function (r) { return r.status === 'pending'; }).length;
     var failed = list.filter(function (r) { return r.status === 'failed'; }).length;
     $('stTotal').textContent = list.length; $('stSent').textContent = sent; $('stWait').textContent = wait + failed;
+    var fsOn = !!fsElement();
+    $('stFsLabel').textContent = (keepFullscreen || fsOn) ? 'Exit full screen' : 'Full screen';
     Promise.all(VIDEOS.map(mediaCacheGet)).then(function (hits) {
       var stored = hits.filter(Boolean).length;
       var fromDevice = document.querySelectorAll('.player[data-from="device"]').length;
@@ -742,6 +892,8 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       lines.push('Internet: ' + (navigator.onLine ? '<span class="ok">online</span>' : '<span class="bad">offline</span>') + (CONFIG.sendToTally ? ' · registrations go to Tally form ' + CONFIG.tallyFormId : ' · <span class="bad">sending to Tally is off</span>'));
       lines.push('Videos on this device: ' + (stored === VIDEOS.length ? '<span class="ok">both stored</span>' : '<span class="bad">' + stored + ' of ' + VIDEOS.length + ' stored</span>' + (cachingVideos ? ' (downloading…)' : '')) + ' · playing from ' + (fromDevice === VIDEOS.length ? 'the device' : 'the network'));
       lines.push('Works without internet: ' + (swReady && stored === VIDEOS.length ? '<span class="ok">yes</span>' : '<span class="bad">not yet</span>' + (/^https?:$/.test(location.protocol) ? '' : ' (open it from the web address, not as a file)')));
+      lines.push('Full screen: ' + (fsOn ? '<span class="ok">on</span>' : keepFullscreen ? 'on, comes back at the next touch' : fsSupported() ? 'off' : 'not available here') +
+        ' · ' + (isHomeScreenApp() ? 'running as Home Screen app' : 'running in the browser'));
       if (failed) lines.push('<span class="bad">' + failed + ' entr' + (failed === 1 ? 'y' : 'ies') + ' refused by Tally</span>: check the form was not changed; they stay here and in the CSV.');
       $('stStatus').innerHTML = lines.join('<br>');
     });
