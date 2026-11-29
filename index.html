@@ -314,7 +314,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
     }
   };
-  var APP_VERSION = '1.2.0';
+  var APP_VERSION = '1.2.1';
   var STORE_KEY = 'fo-game:registrations';
   var MEDIA_CACHE = 'fo-game-media-v1';
   var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
@@ -780,13 +780,16 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     try { localStorage.setItem(FS_KEY, on ? '1' : '0'); } catch (e) {}
   }
   // Browsers only allow full screen from a touch or click, so re-enter on the next one if it was left.
+  // In the Home Screen app the page is already full screen without Safari's bars. Safari's own full-screen mode
+  // would add its exit "X" at the top left (pages cannot hide it), so it is never used there.
+  if (isHomeScreenApp()) { keepFullscreen = false; }
   document.addEventListener('click', function (e) {
-    if (!keepFullscreen || fsElement() || !fsSupported()) return;
+    if (!keepFullscreen || fsElement() || !fsSupported() || isHomeScreenApp()) return;
     // Not on a video (Play must keep the tap for itself on iPad), a text field (keyboard) or the staff panel.
     if (e.target && e.target.closest && e.target.closest('#stFs, .staff, .player, input')) return;
     enterFullscreen();
   }, true);
-  function updateFsBtn() { $('fsBtn').hidden = !fsSupported() || !!fsElement(); }
+  function updateFsBtn() { $('fsBtn').hidden = isHomeScreenApp() || !fsSupported() || !!fsElement(); }
   $('fsBtn').addEventListener('click', function () { setKeepFullscreen(true); enterFullscreen(); });
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
     document.addEventListener(ev, function () { updateFsBtn(); renderStaff(); setTimeout(layoutVideos, 50); });
@@ -862,9 +865,11 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     if (keepFullscreen || fsElement()) {
       setKeepFullscreen(false); exitFullscreen();
       $('stMsg').textContent = 'Full screen is off.';
+    } else if (isHomeScreenApp()) {
+      $('stMsg').textContent = 'Not needed here: the Home Screen app already fills the screen, without Safari’s bars or its exit X.';
     } else if (fsSupported()) {
       setKeepFullscreen(true); enterFullscreen();
-      $('stMsg').textContent = 'Full screen is on and stays on: if the device leaves it, the next touch brings it back.';
+      $('stMsg').textContent = 'Full screen is on and stays on. Safari keeps its exit X at the top left; for a screen without it, use Share → Add to Home Screen.';
     } else {
       $('stMsg').textContent = isHomeScreenApp()
         ? 'This device cannot hide the status bar for web apps; the page already runs edge to edge.'
@@ -919,7 +924,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       lines.push('Videos on this device: ' + (stored === VIDEOS.length ? '<span class="ok">both stored</span>' : '<span class="bad">' + stored + ' of ' + VIDEOS.length + ' stored</span>' + (cachingVideos ? ' (downloading…)' : '')) + ' · playing from ' + (fromDevice ? 'the device' : 'the internet'));
       if (videoErrors.length) lines.push('<span class="bad">Video problem</span> (switched to a backup source): ' + esc(videoErrors.join(' · ')));
       lines.push('Works without internet: ' + (swReady && stored === VIDEOS.length ? '<span class="ok">yes</span>' : '<span class="bad">not yet</span>' + (/^https?:$/.test(location.protocol) ? '' : ' (open it from the web address, not as a file)')));
-      lines.push('Full screen: ' + (fsOn ? '<span class="ok">on</span>' : keepFullscreen ? 'on, comes back at the next touch' : fsSupported() ? 'off' : 'not available here') +
+      lines.push('Full screen: ' + (isHomeScreenApp() && !fsOn ? '<span class="ok">yes (Home Screen app, no Safari X)</span>' : fsOn ? '<span class="ok">on</span> (Safari shows its exit X)' : keepFullscreen ? 'on, comes back at the next touch' : fsSupported() ? 'off' : 'not available here') +
         ' · ' + (isHomeScreenApp() ? 'running as Home Screen app' : 'running in the browser'));
       if (failed) lines.push('<span class="bad">' + failed + ' entr' + (failed === 1 ? 'y' : 'ies') + ' refused by Tally</span>: check the form was not changed; they stay here and in the CSV.');
       $('stStatus').innerHTML = lines.join('<br>');

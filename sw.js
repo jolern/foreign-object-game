@@ -1,7 +1,7 @@
 /* Service worker: keeps the page, font, images and videos on the device so the game opens and plays without internet.
    Bump CORE when index.html or the small assets change in a way that must reach the iPad at once
    (the page also refreshes itself in the background on every open). Videos live in MEDIA, which survives updates. */
-var CORE = 'fo-game-core-v3';   // v3 (1.2.0): videos play from their own address via this worker, larger button
+var CORE = 'fo-game-core-v4';   // v4 (1.2.1): no Safari full screen in the Home Screen app (no exit X)
 var MEDIA = 'fo-game-media-v1';
 var CORE_FILES = [
   './', './index.html', './manifest.webmanifest',
