@@ -1,9 +1,9 @@
 /* Service worker: keeps the page, font and images on the device so the game opens without internet.
-   The videos are NOT handled here: the page keeps its own copy of them (Cache Storage 'fo-game-media-v1') and plays
+   The videos are NOT handled here: the page keeps its own copy of them (Cache Storage 'fo-game-media-v2') and plays
    them from memory. Safari stalls and runs out of memory when a service worker answers its video byte-range requests.
    Bump CORE for every release; the open page then reloads into it by itself between two visitors. */
-var CORE = 'fo-game-core-v8';   // v8 (1.4.2): crash log in the staff panel
-var MEDIA = 'fo-game-media-v1';
+var CORE = 'fo-game-core-v10';  // v10 (1.5.1): video 'big screen' stays inside the page (no browser/iOS full-screen video mode), 720p, videos unloaded off the video page
+var MEDIA = 'fo-game-media-v2';   // v2 = 720p videos (the 1080p copies in v1 are deleted on update)
 var CORE_FILES = [
   './', './index.html', './manifest.webmanifest',
   './assets/logo.png', './assets/icon-180.png', './assets/icon-192.png',

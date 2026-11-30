@@ -98,11 +98,6 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 .back-btn svg{width:22px;height:22px}
 @media (hover:hover){.back-btn:hover{background:rgba(18,45,31,.06)}}
 
-/* Full-screen button (top right; hidden while in full screen or where the browser cannot do it) */
-.fs-btn{position:fixed;z-index:1001;top:calc(var(--safe-top) + 22px);right:16px;width:40px;height:40px;border-radius:8px;background:#fff;color:var(--text);box-shadow:rgba(0,0,0,.12) 0 1px 1px 0,rgba(25,51,38,.16) 0 0 0 1px,rgba(25,51,38,.08) 0 2px 5px 0;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.fs-btn[hidden]{display:none}
-.fs-btn svg{width:20px;height:20px}
-@media (hover:hover){.fs-btn:hover{box-shadow:rgba(0,0,0,.12) 0 1px 1px 0,rgba(25,51,38,.16) 0 0 0 1px,rgba(25,51,38,.08) 0 3px 9px 0,rgba(25,51,38,.08) 0 2px 5px 0}}
 
 /* Inputs */
 .input-block{position:relative;margin-bottom:10px}
@@ -167,8 +162,8 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 .player .menu .mh{padding:6px 14px 8px;opacity:.7;font-size:12px}
 .player .menu button{display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;padding:0 14px;background:transparent;color:#fff;font:inherit;cursor:pointer}
 .player .menu button.on::after{content:"✓";font-size:12px}
-.player:fullscreen{border-radius:0;width:100%;height:100%}
-.player:-webkit-full-screen{border-radius:0;width:100%;height:100%}
+.player.expanded{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:1500;border-radius:0}
+.player.expanded video{border-radius:0}
 
 /* ---------- Staff panel (hidden; 5 quick taps on the logo) ---------- */
 .staff{position:fixed;inset:0;z-index:2000;background:rgba(18,45,31,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -202,7 +197,6 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
 <main class="main on-watch" id="main">
   <div class="progress" id="progress"><div class="progress-item" id="prog1"></div><div class="progress-item" id="prog2"></div></div>
 
-  <button type="button" class="fs-btn" id="fsBtn" aria-label="Full screen" title="Full screen" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
 
   <!-- Page 1: the two videos, sized to fit one screen (no scrolling) -->
   <section class="page-watch" id="pageWatch">
@@ -211,11 +205,11 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     <div class="videos" id="videos">
       <div class="vcol">
         <div class="text"><span style="font-weight: bold;">Video </span></div>
-        <div class="vbox" data-aspect="1.777778"><div class="player" data-src="assets/video-1.mp4" data-poster="assets/poster-1.jpg" data-duration="14.48" data-title="FM Detection High render"></div></div>
+        <div class="vbox" data-aspect="1.777778"><div class="player" data-src="assets/video-1-720.mp4" data-poster="assets/poster-1.jpg" data-duration="14.48" data-title="FM Detection High render"></div></div>
       </div>
       <div class="vcol">
         <div class="text"><span style="font-weight: bold;">Video 2</span></div>
-        <div class="vbox" data-aspect="1.195517"><div class="player" data-src="assets/video-2.mp4" data-poster="assets/poster-2.jpg" data-duration="10.72" data-title="FM Detection 2"></div></div>
+        <div class="vbox" data-aspect="1.195517"><div class="player" data-src="assets/video-2-720.mp4" data-poster="assets/poster-2.jpg" data-duration="10.72" data-title="FM Detection 2"></div></div>
       </div>
     </div>
     <div class="watch-foot" id="watchFoot">
@@ -308,6 +302,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     thankYouResetSeconds: 30,       // thank-you page returns to an empty form after this
     idleResetSeconds: 180,          // a half-filled form is cleared after this much inactivity
     retryEverySeconds: 30,          // how often waiting registrations are retried
+    refreshEveryHours: 2,           // always-on iPad: reload between two visitors after this long (clears memory)
     correctAnswer: 29,
     // Tally question IDs (block groupUuid) from the live form RWKYeJ
     fields: {
@@ -317,10 +312,10 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       email:     'c21d49bf-437f-4a9e-ad80-edfe7515e05b'
     }
   };
-  var APP_VERSION = '1.4.2';
+  var APP_VERSION = '1.5.1';
   var STORE_KEY = 'fo-game:registrations';
-  var MEDIA_CACHE = 'fo-game-media-v1';
-  var VIDEOS = ['assets/video-1.mp4', 'assets/video-2.mp4'];
+  var MEDIA_CACHE = 'fo-game-media-v2';   // v2 = 720p videos
+  var VIDEOS = ['assets/video-1-720.mp4', 'assets/video-2-720.mp4'];
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -516,16 +511,25 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   /* ================= One screen, no scrolling ================= */
   // Blocks page scrolling and the iPad bounce. The video seek bar still works (pointer events) and the staff
   // panel list can still scroll.
+  function typing() { var a = document.activeElement; return !!(a && a.tagName === 'INPUT'); }
   document.addEventListener('touchmove', function (e) {
     if (e.target && e.target.closest && e.target.closest('.staff')) return;
+    if (typing()) return;                  // keyboard open: leave scrolling to iPadOS (it moves the page to the field)
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
   // iPad: the keyboard pushes the page up to show the field. With scrolling locked it could stay shifted after the
-  // keyboard closes (looks frozen), so put it back in place.
-  function unshift() { if (!document.activeElement || document.activeElement.tagName !== 'INPUT') window.scrollTo(0, 0); }
-  document.addEventListener('focusout', function () { setTimeout(unshift, 150); });
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(unshift, 150); });
-  window.addEventListener('orientationchange', function () { setTimeout(function () { window.scrollTo(0, 0); }, 400); });
+  // keyboard closes (looks frozen, taps land in the wrong place), so put it back in place, twice to be sure.
+  function unshift() {
+    if (typing()) return;
+    window.scrollTo(0, 0);
+    var se = document.scrollingElement || document.documentElement;
+    if (se) se.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+  }
+  function unshiftSoon() { setTimeout(unshift, 150); setTimeout(unshift, 600); }
+  document.addEventListener('focusout', unshiftSoon);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', unshiftSoon);
+  window.addEventListener('orientationchange', unshiftSoon);
 
   /* ================= Pages and kiosk reset ================= */
   var thanksTimer = null;
@@ -537,7 +541,11 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     $('main').classList.toggle('on-watch', p === 'watch');
     $('progress').style.display = p === 'thanks' ? 'none' : '';   // Tally hides it on the thank-you page
     updateProgress();
-    window.scrollTo(0, 0);
+    if (p !== 'guess' && typing()) document.activeElement.blur();
+    window.scrollTo(0, 0); unshiftSoon();
+    // Off the video page the videos are unloaded (frees the video decoders' memory for the keyboard and the form);
+    // back on it they are loaded again from the in-memory copy, at the same spot.
+    players.forEach(function (pl) { if (p === 'watch') pl.wake(); else pl.sleep(); });
     if (p === 'watch') requestAnimationFrame(layoutVideos);
     if (p === 'guess') requestAnimationFrame(placeRequired);
   }
@@ -554,7 +562,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   // Thank-you page: a tap anywhere (after 3 s, so the visitor can read) starts the next game at once.
   document.addEventListener('click', function (e) {
     if (currentPage !== 'thanks' || Date.now() - thanksShownAt < 3000) return;
-    if (e.target && e.target.closest && e.target.closest('.staff, .js-logo, #fsBtn')) return;
+    if (e.target && e.target.closest && e.target.closest('.staff, .js-logo')) return;
     resetForm();
   });
   function scheduleThanksReset() {
@@ -666,14 +674,26 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     }
     return deviceUrls[url];
   }
+  // Which videos are stored, by name only: never opens the stored files (opening a 9 MB copy every minute on an
+  // always-on iPad builds up memory).
+  var allStored = false;
+  function storedVideos() {
+    if (!('caches' in window)) return Promise.resolve([]);
+    return caches.open(MEDIA_CACHE).then(function (c) { return c.keys(); }).then(function (reqs) {
+      var have = reqs.map(function (r) { return new URL(r.url).pathname; });
+      var list = VIDEOS.filter(function (u) { return have.indexOf(new URL(u, location.href).pathname) >= 0; });
+      allStored = list.length === VIDEOS.length;
+      return list;
+    }).catch(function () { return []; });
+  }
   var cachingVideos = null;
   function cacheVideos(force) {
     if (cachingVideos) return cachingVideos;
-    cachingVideos = VIDEOS.reduce(function (p, url) {
-      return p.then(function () {
-        return mediaCacheGet(url).then(function (hit) { if (!hit || force) return mediaCachePut(url); });
-      });
-    }, Promise.resolve()).then(function () {
+    cachingVideos = storedVideos().then(function (have) {
+      return VIDEOS.reduce(function (p, url) {
+        return p.then(function () { if (force || have.indexOf(url) < 0) return mediaCachePut(url); });
+      }, Promise.resolve());
+    }).then(function () { return storedVideos(); }).then(function () {
       cachingVideos = null; renderStaff();
       players.forEach(function (p) { p.upgradeToDevice(); });     // idle players switch to the stored copy
     }, function () { cachingVideos = null; renderStaff(); });
@@ -698,7 +718,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
         '<button type="button" class="b-fs" aria-label="Fullscreen">' + ICONS.fs + '</button>' +
       '</div>';
     var v = root.querySelector('video'), bpb = root.querySelector('.bpb'), bplay = root.querySelector('.b-play');
-    var retryTimer = null, lastGood = 0;
+    var retryTimer = null, lastGood = 0, asleep = false, savedAt = 0;
     var time = root.querySelector('.time'), seek = root.querySelector('.seek'), fill = root.querySelector('.fill'), knob = root.querySelector('.knob');
     var menu = root.querySelector('.menu'), hideTimer = null, started = false;
     var mode = '', loadToken = 0, recoveries = 0, recoveredAt = 0, lastT = -1, lastMove = Date.now(), pendingSeek = null;
@@ -832,8 +852,7 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
         try { el.pause(); el.currentTime = 0; } catch (e) {}
         root.classList.remove('playing', 'hide-bar');
         bplay.innerHTML = ICONS.play; bplay.setAttribute('aria-label', 'Play Video');
-        var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-        if (fsEl === root) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        if (root.classList.contains('expanded')) setExpanded(false);
         paint();
       });
       on('timeupdate', function () { if (el.currentTime > 0 && !el.seeking) lastGood = el.currentTime; paint(); });
@@ -882,13 +901,17 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
         menu.classList.remove('open'); showBar();
       });
     });
+    // "Big screen": the player grows to fill the screen inside the page. No browser or iOS full-screen video mode
+    // (switching into and back out of those on the iPad froze or crashed the demo). Tap the same button to go back.
+    function setExpanded(on) {
+      root.classList.toggle('expanded', on);
+      document.body.classList.toggle('has-expanded', !!document.querySelector('.player.expanded'));
+      root.querySelector('.b-fs').setAttribute('aria-label', on ? 'Exit full screen' : 'Fullscreen');
+      showBar();
+    }
     root.querySelector('.b-fs').addEventListener('click', function (e) {
       e.stopPropagation();
-      var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      if (fsEl === root) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-      if (root.requestFullscreen) root.requestFullscreen().catch(function () { if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
-      else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
-      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      setExpanded(!root.classList.contains('expanded'));
     });
 
     var api = {
@@ -896,15 +919,37 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       mode: function () { return mode; },
       recoveries: function () { return recoveries; },
       reset: function () {
+        pendingSeek = null; started = false; recoveries = 0; lastGood = 0; savedAt = 0; clearTimeout(retryTimer); retryTimer = null;
+        menu.classList.remove('open'); root.classList.remove('hide-bar');
+        if (root.classList.contains('expanded')) setExpanded(false);
+        if (asleep) { paint(); return; }                   // unloaded: it comes back at 0:00 on wake()
         try { v.pause(); if (v.readyState) v.currentTime = 0; } catch (e) {}
-        pendingSeek = null; started = false; recoveries = 0; lastGood = 0; clearTimeout(retryTimer); retryTimer = null;
-        menu.classList.remove('open'); root.classList.remove('hide-bar'); paint();
+        paint();
         if (v.error || v.networkState === 3) useBest(0, false, true);
       },
       pause: function () { try { v.pause(); } catch (e) {} },
+      // Leaving the video page: unload the video (frees the decoder's memory) but remember the spot.
+      sleep: function () {
+        if (asleep) return;
+        savedAt = (v.ended || !started) ? 0 : (v.currentTime || lastGood || 0);
+        clearTimeout(retryTimer); retryTimer = null; pendingSeek = null;
+        asleep = true; loadToken++;                        // cancels source work that is still on its way
+        try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+        root.classList.remove('playing', 'hide-bar'); menu.classList.remove('open');
+        if (root.classList.contains('expanded')) setExpanded(false);
+      },
+      // Back on the video page: load it again from the in-memory copy, paused at the remembered spot.
+      wake: function () {
+        if (!asleep) return;
+        asleep = false;
+        var u = deviceUrlReady[src];
+        if (u) setSource(u, 'device', savedAt, false); else useBest(savedAt, false, false);
+        if (!savedAt) started = false;
+        paint();
+      },
       // Called every second: catches a video that says it plays but does not move (freeze).
       watch: function () {
-        if (retryTimer || v.paused || v.ended || !started) { lastMove = Date.now(); lastT = v.currentTime; return; }
+        if (asleep || retryTimer || v.paused || v.ended || !started) { lastMove = Date.now(); lastT = v.currentTime; return; }
         if (v.currentTime !== lastT) {
           lastT = v.currentTime; lastMove = Date.now();
           if (recoveries && Date.now() - recoveredAt > 15000) recoveries = 0;
@@ -916,11 +961,11 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       },
       // After the iPad was locked or the app was in the background: reload a lost source.
       check: function () {
-        if (retryTimer) return;
+        if (asleep || retryTimer) return;
         if (v.error || v.networkState === 3) { freshElement(); useBest(started ? lastGood : 0, false, false); }
         else if (!v.getAttribute('src')) useBest(started ? lastGood : 0, false, false);
       },
-      upgradeToDevice: function () { if (mode !== 'device' && !started && v.paused) useBest(0, false, true); }
+      upgradeToDevice: function () { if (!asleep && mode !== 'device' && !started && v.paused) useBest(0, false, true); }
     };
     paint();
     return api;
@@ -956,44 +1001,24 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   }
   setInterval(reloadIfIdle, 10000);
 
-  /* ================= Full screen (staff panel switch; stays on, re-enters on the next touch) ================= */
-  var FS_KEY = 'fo-game:fullscreen';
+  /* ================= Full screen =================
+     Full screen = the Home Screen app (Share -> Add to Home Screen): no Safari bars, no exit X, no keyboard trouble.
+     Safari's own full-screen mode is no longer used: on an iPad it shows an X that pages cannot hide, and tapping
+     back into it while the keyboard is open (contact page) can hang or crash Safari. The staff panel can still exit
+     a full screen that was left on by an older version. */
   var keepFullscreen = false;
-  try { keepFullscreen = localStorage.getItem(FS_KEY) === '1'; } catch (e) {}
+  try { localStorage.removeItem('fo-game:fullscreen'); } catch (e) {}
   function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
-  function fsSupported() { var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
+  function fsSupported() { return false; }
   function isHomeScreenApp() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches); }
-  function enterFullscreen() {
-    var d = document.documentElement;
-    try {
-      var p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen();
-      if (p && p.catch) p.catch(function () {});
-    } catch (e) {}
-  }
   function exitFullscreen() {
     if (!fsElement()) return;
     try { var p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(function () {}); } catch (e) {}
   }
-  function setKeepFullscreen(on) {
-    keepFullscreen = on;
-    try { localStorage.setItem(FS_KEY, on ? '1' : '0'); } catch (e) {}
-  }
-  // Browsers only allow full screen from a touch or click, so re-enter on the next one if it was left.
-  // In the Home Screen app the page is already full screen without Safari's bars. Safari's own full-screen mode
-  // would add its exit "X" at the top left (pages cannot hide it), so it is never used there.
-  if (isHomeScreenApp()) { keepFullscreen = false; }
-  document.addEventListener('click', function (e) {
-    if (!keepFullscreen || fsElement() || !fsSupported() || isHomeScreenApp()) return;
-    // Not on a video (Play must keep the tap for itself on iPad), a text field (keyboard) or the staff panel.
-    if (e.target && e.target.closest && e.target.closest('#stFs, .staff, .player, input')) return;
-    enterFullscreen();
-  }, true);
-  function updateFsBtn() { $('fsBtn').hidden = isHomeScreenApp() || !fsSupported() || !!fsElement(); }
-  $('fsBtn').addEventListener('click', function () { setKeepFullscreen(true); enterFullscreen(); });
+  function setKeepFullscreen() {}
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
-    document.addEventListener(ev, function () { updateFsBtn(); renderStaff(); setTimeout(layoutVideos, 50); });
+    document.addEventListener(ev, function () { renderStaff(); setTimeout(layoutVideos, 50); });
   });
-  updateFsBtn();
 
   /* ================= Page 1 layout: both videos as large as the screen allows, no scrolling ================= */
   function layoutVideos() {
@@ -1026,7 +1051,18 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   // Store the videos on the device (only downloads what is missing). Retried every minute and when the connection
   // comes back, so a first open on a bad line still ends up with both copies.
   window.addEventListener('load', function () { setTimeout(function () { cacheVideos(false); }, 1500); flush(); });
-  setInterval(function () { if (!anyPlaying()) cacheVideos(false); }, 60000);
+  setInterval(function () { if (!allStored && !anyPlaying()) cacheVideos(false); }, 60000);   // only while a copy is missing
+
+  // Long-running kiosk (Auto-Lock off, never restarted): reload the page every 2 hours, only between two visitors
+  // (video page, untouched, nothing playing). The page and videos come from the device, so this works offline too
+  // and clears whatever memory a browser builds up over hours.
+  var loadedAt = Date.now();
+  setInterval(function () {
+    if (Date.now() - loadedAt < CONFIG.refreshEveryHours * 3600000) return;
+    var offlineSafe = !!(navigator.serviceWorker && navigator.serviceWorker.controller);   // reload comes from the device
+    if (!offlineSafe && !navigator.onLine) return;
+    reloadPending = true; reloadIfIdle();
+  }, 60000);
   window.addEventListener('online', function () { setTimeout(function () { cacheVideos(false); }, 2000); });
 
   /* ================= Staff panel (5 quick taps on the logo) ================= */
@@ -1036,6 +1072,9 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       var now = Date.now(); taps = taps.filter(function (t) { return now - t < 3000; }); taps.push(now);
       if (taps.length >= 5) { taps = []; openStaff(); }
     });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') Array.prototype.forEach.call(document.querySelectorAll('.player.expanded .b-fs'), function (b) { b.click(); });
   });
   document.addEventListener('keydown', function (e) { if (e.key && e.key.toLowerCase() === 's' && e.ctrlKey && e.shiftKey) { e.preventDefault(); staffOpen ? closeStaff() : openStaff(); } });
   function openStaff() { staffOpen = true; $('staff').classList.add('open'); $('stMsg').textContent = ''; renderStaff(); }
@@ -1064,18 +1103,13 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
   });
   $('stExport').addEventListener('click', exportCsv);
   $('stFs').addEventListener('click', function () {
-    if (keepFullscreen || fsElement()) {
-      setKeepFullscreen(false); exitFullscreen();
-      $('stMsg').textContent = 'Full screen is off.';
+    if (fsElement()) {
+      exitFullscreen();
+      $('stMsg').textContent = 'Safari full screen is off. For full screen use the Home Screen icon.';
     } else if (isHomeScreenApp()) {
-      $('stMsg').textContent = 'Not needed here: the Home Screen app already fills the screen, without Safari’s bars or its exit X.';
-    } else if (fsSupported()) {
-      setKeepFullscreen(true); enterFullscreen();
-      $('stMsg').textContent = 'Full screen is on and stays on. Safari keeps its exit X at the top left; for a screen without it, use Share → Add to Home Screen.';
+      $('stMsg').textContent = 'Already full screen: the Home Screen app fills the screen, without Safari’s bars or its exit X.';
     } else {
-      $('stMsg').textContent = isHomeScreenApp()
-        ? 'This device cannot hide the status bar for web apps; the page already runs edge to edge.'
-        : 'This browser cannot go full screen from a page. On the iPad: Share → Add to Home Screen, then open the icon.';
+      $('stMsg').textContent = 'Full screen = the Home Screen icon: in Safari tap Share → Add to Home Screen, then open the game from that icon.';
     }
     setTimeout(renderStaff, 300);
   });
@@ -1116,9 +1150,9 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
     var failed = list.filter(function (r) { return r.status === 'failed'; }).length;
     $('stTotal').textContent = list.length; $('stSent').textContent = sent; $('stWait').textContent = wait + failed;
     var fsOn = !!fsElement();
-    $('stFsLabel').textContent = (keepFullscreen || fsOn) ? 'Exit full screen' : 'Full screen';
-    Promise.all(VIDEOS.map(mediaCacheGet)).then(function (hits) {
-      var stored = hits.filter(Boolean).length;
+    $('stFsLabel').textContent = fsOn ? 'Exit full screen' : 'Full screen';
+    storedVideos().then(function (have) {
+      var stored = have.length;
       var fromDevice = players.every(function (p) { return p.mode() === 'device'; });
       var videoErrors = Array.prototype.map.call(document.querySelectorAll('.player[data-last-error]'), function (p) { return p.getAttribute('data-title') + ': ' + p.getAttribute('data-last-error'); });
       var lines = [];
@@ -1126,8 +1160,9 @@ h1.form-title{font-size:2.5rem;font-weight:800;line-height:1.2;padding-bottom:2.
       lines.push('Videos on this device: ' + (stored === VIDEOS.length ? '<span class="ok">both stored</span>' : '<span class="bad">' + stored + ' of ' + VIDEOS.length + ' stored</span>' + (cachingVideos ? ' (downloading…)' : '')) + ' · playing from ' + (fromDevice ? 'the device' : 'the internet'));
       if (videoErrors.length) lines.push('<span class="bad">Video problem</span> (switched to a backup source): ' + esc(videoErrors.join(' · ')));
       lines.push('Works without internet: ' + (swReady && stored === VIDEOS.length ? '<span class="ok">yes</span>' : '<span class="bad">not yet</span>' + (/^https?:$/.test(location.protocol) ? '' : ' (open it from the web address, not as a file)')));
-      lines.push('Full screen: ' + (isHomeScreenApp() && !fsOn ? '<span class="ok">yes (Home Screen app, no Safari X)</span>' : fsOn ? '<span class="ok">on</span> (Safari shows its exit X)' : keepFullscreen ? 'on, comes back at the next touch' : fsSupported() ? 'off' : 'not available here') +
-        ' · ' + (isHomeScreenApp() ? 'running as Home Screen app' : 'running in the browser'));
+      lines.push('Full screen: ' + (isHomeScreenApp() ? '<span class="ok">yes (Home Screen app)</span>' :
+        '<span class="bad">no, running in a Safari tab</span>: use Share → Add to Home Screen and open the game from that icon') +
+        (fsOn ? ' · <span class="bad">Safari full screen still on</span> (tap Exit full screen)' : ''));
       if (failed) lines.push('<span class="bad">' + failed + ' entr' + (failed === 1 ? 'y' : 'ies') + ' refused by Tally</span>: check the form was not changed; they stay here and in the CSV.');
       var h = healthLoad(), crashes = h.sessions.filter(function (s) { return s.crashed; });
       lines.push('Version ' + APP_VERSION + ' · opened ' + h.sessions.length + ' times (last 30) · unexpected restarts: ' +
